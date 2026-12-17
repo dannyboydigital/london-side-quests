@@ -1,0 +1,623 @@
+const LONDON_CENTER = [-0.105, 51.515];
+const LONDON_BOUNDS = [[-0.229, 51.436], [0.025, 51.586]];
+const SOURCE = "openmaptiles";
+const controlsMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 620;
+const position = venue => [venue.lng, venue.lat];
+const byName = ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name"]];
+const stops = (low, mid, high) => ["interpolate", ["linear"], ["zoom"], 10, low, 14, mid, 18, high];
+const classes = values => ["match", ["get", "class"], values, true, false];
+const vectorLayer = (id, type, sourceLayer, paint, options = {}) => ({
+  id,
+  type,
+  source: SOURCE,
+  "source-layer": sourceLayer,
+  paint,
+  ...options,
+});
+
+const streetLayout = { "line-cap": "round", "line-join": "round" };
+const labels = {
+  "text-field": byName,
+  "text-font": ["Noto Sans Regular"],
+  "text-padding": 5,
+};
+
+function londonStyle() {
+  return {
+    version: 8,
+    glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    sources: {
+      [SOURCE]: {
+        type: "vector",
+        url: "https://tiles.openfreemap.org/planet",
+        attribution: '<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>',
+      },
+    },
+    layers: [
+      { id: "night", type: "background", paint: { "background-color": "#11171b" } },
+      vectorLayer("green-spaces", "fill", "landuse", {
+        "fill-color": "#19282a",
+        "fill-outline-color": "#223434",
+      }, { filter: classes(["park", "recreation_ground", "cemetery", "grass", "pitch", "garden", "golf_course"]) }),
+      vectorLayer("vegetation", "fill", "landcover", {
+        "fill-color": "#172428",
+        "fill-opacity": 0.8,
+      }, { filter: classes(["wood", "grass"]) }),
+      vectorLayer("parks", "fill", "park", {
+        "fill-color": "#19282a",
+        "fill-outline-color": "#223434",
+      }),
+      vectorLayer("district-lines", "line", "boundary", {
+        "line-color": "#687069",
+        "line-dasharray": [2, 5],
+        "line-opacity": 0.25,
+        "line-width": 1,
+      }, { filter: [">=", ["get", "admin_level"], 6] }),
+      vectorLayer("building-blocks", "fill", "building", {
+        "fill-color": "#262126",
+        "fill-outline-color": "#33282c",
+        "fill-opacity": 0.82,
+      }, { minzoom: 13 }),
+      vectorLayer("road-minor", "line", "transportation", {
+        "line-color": "#372c33",
+        "line-width": stops(0.28, 0.8, 3.7),
+      }, { minzoom: 10, filter: classes(["minor", "service", "track"]), layout: streetLayout }),
+      vectorLayer("road-secondary", "line", "transportation", {
+        "line-color": "#65404a",
+        "line-width": stops(0.45, 1.25, 5),
+      }, { minzoom: 10, filter: classes(["secondary", "tertiary"]), layout: streetLayout }),
+      vectorLayer("road-primary-casing", "line", "transportation", {
+        "line-color": "#372831",
+        "line-width": stops(1.8, 3.6, 9),
+      }, { filter: classes(["primary", "trunk", "motorway"]), layout: streetLayout }),
+      vectorLayer("road-primary", "line", "transportation", {
+        "line-color": "#8a4c58",
+        "line-width": stops(0.75, 1.65, 5),
+      }, { filter: classes(["primary", "trunk", "motorway"]), layout: streetLayout }),
+      vectorLayer("waterway", "line", "waterway", {
+        "line-color": "#37606a",
+        "line-width": stops(0.75, 2, 7),
+      }, { filter: classes(["river", "canal"]), layout: streetLayout }),
+      vectorLayer("water", "fill", "water", {
+        "fill-color": "#132d37",
+        "fill-outline-color": "#365963",
+      }),
+      vectorLayer("rail", "line", "transportation", {
+        "line-color": "#6a6570",
+        "line-dasharray": [1, 3],
+        "line-width": stops(0.4, 1, 2),
+        "line-opacity": 0.5,
+      }, { minzoom: 11, filter: classes(["rail"]) }),
+      vectorLayer("road-bridges", "line", "transportation", {
+        "line-color": "#895463",
+        "line-width": stops(0.5, 1.6, 5.5),
+      }, {
+        minzoom: 10,
+        filter: ["all", ["==", ["get", "brunnel"], "bridge"], classes(["motorway", "trunk", "primary", "secondary", "tertiary", "minor"])],
+        layout: streetLayout,
+      }),
+      vectorLayer("road-labels", "symbol", "transportation_name", {
+        "text-color": "#9d8c92",
+        "text-halo-color": "#15191d",
+        "text-halo-width": 1.3,
+      }, {
+        minzoom: 13,
+        filter: classes(["trunk", "primary", "secondary", "tertiary"]),
+        layout: { ...labels, "symbol-placement": "line", "text-size": 11 },
+      }),
+      vectorLayer("water-labels", "symbol", "waterway", {
+        "text-color": "#79aab4",
+        "text-halo-color": "#132d37",
+        "text-halo-width": 1.4,
+      }, {
+        minzoom: 11,
+        filter: ["all", ["has", "name"], classes(["river", "canal"])],
+        layout: { ...labels, "symbol-placement": "line", "symbol-spacing": 380, "text-size": 12, "text-letter-spacing": 0.13, "text-transform": "uppercase" },
+      }),
+      vectorLayer("neighbourhoods", "symbol", "place", {
+        "text-color": "#8c9197",
+        "text-halo-color": "#13171b",
+        "text-halo-width": 1.5,
+      }, {
+        minzoom: 10,
+        maxzoom: 17,
+        filter: ["step", ["zoom"], classes(["suburb", "town"]), 12, classes(["suburb", "town", "neighbourhood", "quarter"])],
+        layout: { ...labels, "text-size": stops(10, 13, 15), "text-letter-spacing": 0.13, "text-transform": "uppercase" },
+      }),
+      vectorLayer("city", "symbol", "place", {
+        "text-color": "#c7c9c9",
+        "text-halo-color": "#13171b",
+        "text-halo-width": 1.5,
+      }, {
+        maxzoom: 11.35,
+        filter: classes(["city"]),
+        layout: { ...labels, "text-size": 16, "text-letter-spacing": 0.2, "text-transform": "uppercase" },
+      }),
+    ],
+  };
+}
+
+const markerStyles = `
+  .quest-map-view, .quest-map-fallback { position: absolute; inset: 0; }
+  .quest-map-view { background: #11171b; }
+  .quest-map-view[data-ready="false"] { visibility: hidden; }
+  .quest-map-fallback { overflow: hidden; touch-action: none; cursor: grab; background: #11171b; }
+  .quest-map-fallback:active { cursor: grabbing; }
+  .quest-map-fallback canvas { display: block; width: 100%; height: 100%; }
+  .quest-map-fallback button.quest-pin { position: absolute; }
+  .quest-map-fallback .quest-map-credit { position: absolute; right: .45rem; bottom: .25rem; color: #a3b5b8; font-size: .68rem; }
+  .quest-map-fallback .quest-map-credit a { color: inherit; }
+  .quest-map-view .maplibregl-ctrl-attrib { background-color: #13181ce8; color: #c2cbcb; }
+  .quest-map-view .maplibregl-ctrl-attrib a { color: inherit; }
+  .quest-map-view .maplibregl-ctrl-attrib-button { filter: invert(.84); }
+  .quest-map-view .maplibregl-canvas:focus-visible { outline: 2px solid #dced75; outline-offset: -3px; }
+  .quest-pin { --marker: #b7ecec; display: grid; width: 38px; height: 38px; box-sizing: border-box; place-items: center; padding: 0; color: var(--marker); background: transparent; border: 0; cursor: pointer; z-index: 1; }
+  .quest-pin-mark { display: grid; width: 28px; height: 28px; box-sizing: border-box; place-items: center; position: relative; background: var(--marker); clip-path: polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0 50%); }
+  .quest-pin-mark::before { content: ""; position: absolute; inset: 1px; background: #15191d; clip-path: inherit; }
+  .quest-pin-mark > span { display: grid; place-items: center; position: relative; width: 19px; height: 19px; font-size: 13px; line-height: 1; }
+  .quest-pin svg { width: 14px; height: 14px; }
+  .quest-pin[aria-pressed="true"], .quest-pin:focus-visible, .quest-pin:hover { z-index: 9; }
+  .quest-pin[aria-pressed="true"] .quest-pin-mark, .quest-pin:hover .quest-pin-mark { width: 33px; height: 33px; }
+  .quest-pin[aria-pressed="true"] .quest-pin-mark::before, .quest-pin:hover .quest-pin-mark::before { background: var(--marker); }
+  .quest-pin[aria-pressed="true"] .quest-pin-mark > span, .quest-pin:hover .quest-pin-mark > span { color: #13171b; }
+  .quest-pin:focus-visible { outline: 2px solid var(--marker); outline-offset: 0; border-radius: 50%; }
+  .quest-pin-index { display: none; position: absolute; top: -3px; right: -3px; width: 17px; height: 17px; place-items: center; border: 1px solid var(--marker); border-radius: 50%; background: #13171b; color: white; font: 700 10px/1 ui-monospace, monospace; }
+  .quest-pin[data-number] .quest-pin-index { display: grid; }
+`;
+
+function addMarkerStyles() {
+  if (document.getElementById("quest-map-styles")) return;
+  const style = document.createElement("style");
+  style.id = "quest-map-styles";
+  style.textContent = markerStyles;
+  document.head.append(style);
+}
+
+function makePin(venue, category, onSelect) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "quest-pin";
+  button.title = venue.name;
+  button.setAttribute("aria-label", venue.name + (category.label ? `, ${category.label}` : ""));
+  button.style.setProperty("--marker", category.color || venue.color || "#b7ecec");
+
+  const mark = document.createElement("span");
+  mark.className = "quest-pin-mark";
+  mark.setAttribute("aria-hidden", "true");
+  const icon = document.createElement("span");
+  const graphic = category.icon || venue.icon || "•";
+  // Category graphics come from the static UI configuration.
+  if (typeof graphic === "string" && graphic.startsWith("<svg")) icon.innerHTML = graphic;
+  else if (graphic instanceof Node) icon.append(graphic.cloneNode(true));
+  else icon.textContent = graphic;
+  mark.append(icon);
+  const number = document.createElement("span");
+  number.className = "quest-pin-index";
+  number.setAttribute("aria-hidden", "true");
+  button.append(mark, number);
+  button.addEventListener("click", event => {
+    event.stopPropagation();
+    onSelect(venue.id);
+  });
+  return button;
+}
+
+function showSelection(button, id, selectedId, followUpId) {
+  button.setAttribute("aria-pressed", String(id === selectedId || id === followUpId));
+  if (!followUpId || (id !== selectedId && id !== followUpId)) {
+    delete button.dataset.number;
+    return;
+  }
+  button.dataset.number = id === selectedId ? "1" : "2";
+  button.lastElementChild.textContent = button.dataset.number;
+}
+
+// Approximate Thames centreline through published crossing coordinates.
+// https://en.wikipedia.org/wiki/List_of_crossings_of_the_River_Thames
+const THAMES = [
+  [-0.3194, 51.4622], [-0.2875, 51.4869], [-0.2794, 51.4839], [-0.2697, 51.4731],
+  [-0.2539, 51.4728], [-0.2297, 51.4889], [-0.2133, 51.4667], [-0.2097, 51.4658],
+  [-0.1881, 51.465], [-0.1800, 51.4733], [-0.1725, 51.4811], [-0.1667, 51.4825],
+  [-0.1500, 51.4847], [-0.1475, 51.4847], [-0.1281, 51.4875], [-0.1239, 51.4947],
+  [-0.1219, 51.5008], [-0.1203, 51.5061], [-0.1164, 51.5083], [-0.1039, 51.5094],
+  [-0.0983, 51.5098], [-0.0942, 51.5089], [-0.0875, 51.5078], [-0.0753, 51.5056],
+  [-0.0544, 51.5031], [-0.0486, 51.5064], [-0.0319, 51.5047], [-0.0300, 51.5006],
+  [-0.0217, 51.4864], [-0.0103, 51.4833], [-0.0053, 51.5003], [-0.0019, 51.5053],
+  [0.0081, 51.5047], [0.0117, 51.5028], [0.0367, 51.4978], [0.0619, 51.4989],
+  [0.1092, 51.5119],
+];
+
+const DISTRICTS = [
+  ["HAMPSTEAD", -0.180, 51.555], ["HIGHGATE", -0.145, 51.570],
+  ["KENTISH TOWN", -0.143, 51.549], ["ISLINGTON", -0.104, 51.545],
+  ["DALSTON", -0.072, 51.552], ["HACKNEY", -0.052, 51.544],
+  ["MARYLEBONE", -0.154, 51.522], ["SOHO", -0.137, 51.513],
+  ["CLERKENWELL", -0.107, 51.525], ["SHOREDITCH", -0.075, 51.527],
+  ["NOTTING HILL", -0.199, 51.514], ["HYDE PARK", -0.169, 51.507],
+  ["WESTMINSTER", -0.139, 51.496], ["SOUTH BANK", -0.110, 51.504],
+  ["CITY OF LONDON", -0.095, 51.515], ["WHITECHAPEL", -0.053, 51.519],
+  ["CANNING TOWN", 0.010, 51.517], ["SOUTHWARK", -0.088, 51.498],
+  ["VAUXHALL", -0.123, 51.481], ["BRIXTON", -0.116, 51.458],
+  ["CAMBERWELL", -0.087, 51.472], ["PECKHAM", -0.059, 51.469],
+  ["BATTERSEA", -0.166, 51.474], ["GREENWICH", -0.003, 51.477],
+];
+
+const worldX = lng => (lng + 180) / 360;
+const worldY = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+const projected = ([lng, lat]) => [worldX(lng), worldY(lat)];
+const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
+
+function fitCamera(points, width, height, padding, maxZoom) {
+  const coordinates = points.map(projected);
+  const xs = coordinates.map(point => point[0]);
+  const ys = coordinates.map(point => point[1]);
+  const center = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const widthZoom = (width - padding.left - padding.right) / (512 * (Math.max(...xs) - Math.min(...xs)));
+  const heightZoom = (height - padding.top - padding.bottom) / (512 * (Math.max(...ys) - Math.min(...ys)));
+  return { center, zoom: clamp(Math.log2(Math.min(widthZoom, heightZoom)), 8.6, maxZoom), padding };
+}
+
+function createSchematic(container, padding) {
+  const element = document.createElement("div");
+  element.className = "quest-map-fallback";
+  element.setAttribute("role", "region");
+  element.setAttribute("aria-label", "London location map");
+  element.tabIndex = 0;
+  const canvas = document.createElement("canvas");
+  canvas.setAttribute("aria-hidden", "true");
+  const credit = document.createElement("small");
+  credit.className = "quest-map-credit";
+  const link = document.createElement("a");
+  link.textContent = "Map overview";
+  link.href = "https://en.wikipedia.org/wiki/List_of_crossings_of_the_River_Thames";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  credit.append(link);
+  element.append(canvas, credit);
+  container.append(element);
+
+  let camera;
+  let pins = [];
+  let route = [];
+  let drag;
+  const context = canvas.getContext("2d");
+
+  function draw() {
+    if (element.hidden || !camera) return;
+    const { width, height } = element.getBoundingClientRect();
+    if (!width || !height) return;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+    }
+
+    const scale = 512 * 2 ** camera.zoom;
+    const xCenter = (width + camera.padding.left - camera.padding.right) / 2;
+    const yCenter = (height + camera.padding.top - camera.padding.bottom) / 2;
+    const locate = coordinate => {
+      const [x, y] = projected(coordinate);
+      return [xCenter + (x - camera.center[0]) * scale, yCenter + (y - camera.center[1]) * scale];
+    };
+
+    if (context) {
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.strokeStyle = "#25292e";
+      context.lineWidth = 1;
+      context.beginPath();
+      for (let x = xCenter % 48; x < width; x += 48) {
+        context.moveTo(x, 0);
+        context.lineTo(x, height);
+      }
+      for (let y = yCenter % 48; y < height; y += 48) {
+        context.moveTo(0, y);
+        context.lineTo(width, y);
+      }
+      context.stroke();
+      const river = THAMES.map(locate);
+      context.beginPath();
+      context.moveTo(...river[0]);
+      for (let index = 1; index < river.length - 1; index++) {
+        const [x, y] = river[index];
+        const [nextX, nextY] = river[index + 1];
+        context.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+      }
+      context.lineTo(...river.at(-1));
+      context.lineWidth = clamp(scale * 0.000036, 3, 55) + 2;
+      context.strokeStyle = "#365963";
+      context.stroke();
+      context.lineWidth -= 2;
+      context.strokeStyle = "#132d37";
+      context.stroke();
+      context.textAlign = "center";
+      context.font = "11px ui-monospace, monospace";
+      context.fillStyle = "#899498";
+      for (const [name, lng, lat] of DISTRICTS) context.fillText(name, ...locate([lng, lat]));
+      if (route.length === 2) {
+        context.strokeStyle = "#e9ed92";
+        context.lineWidth = 2;
+        context.setLineDash([3, 5]);
+        context.beginPath();
+        context.moveTo(...locate(route[0]));
+        context.lineTo(...locate(route[1]));
+        context.stroke();
+        context.setLineDash([]);
+      }
+    }
+
+    for (const { button, venue } of pins) {
+      const [x, y] = locate(position(venue));
+      button.style.left = `${x - 19}px`;
+      button.style.top = `${y - 19}px`;
+      if (button.parentElement !== element) element.append(button);
+    }
+  }
+
+  function fit(points, focused = true) {
+    const { width, height } = element.getBoundingClientRect();
+    if (!width || !height) return;
+    camera = fitCamera(points, width, height, padding(focused), focused ? (points.length === 1 ? 13 : 14) : 11.5);
+    draw();
+  }
+
+  function move(x, y) {
+    if (!camera) return;
+    const scale = 512 * 2 ** camera.zoom;
+    camera.center[0] -= x / scale;
+    camera.center[1] -= y / scale;
+    draw();
+  }
+
+  function zoom(delta) {
+    if (!camera) return;
+    camera.zoom = clamp(camera.zoom + delta, 8.6, 15.5);
+    draw();
+  }
+
+  element.addEventListener("pointerdown", event => {
+    if (event.target.closest("button, a")) return;
+    drag = [event.clientX, event.clientY];
+    element.setPointerCapture(event.pointerId);
+  });
+  element.addEventListener("pointermove", event => {
+    if (!drag) return;
+    move(event.clientX - drag[0], event.clientY - drag[1]);
+    drag = [event.clientX, event.clientY];
+  });
+  element.addEventListener("lostpointercapture", () => { drag = null; });
+  element.addEventListener("wheel", event => {
+    event.preventDefault();
+    zoom(event.deltaY < 0 ? 0.24 : -0.24);
+  }, { passive: false });
+  element.addEventListener("keydown", event => {
+    if (event.target !== element) return;
+    const actions = {
+      ArrowLeft: () => move(40, 0), ArrowRight: () => move(-40, 0),
+      ArrowUp: () => move(0, 40), ArrowDown: () => move(0, -40),
+      "+": () => zoom(0.75), "-": () => zoom(-0.75),
+    };
+    const action = actions[event.key];
+    if (action) {
+      event.preventDefault();
+      action();
+    }
+  });
+  fit(LONDON_BOUNDS, false);
+  return {
+    element,
+    draw,
+    fit,
+    zoom,
+    setPins(nextPins, coordinates) {
+      const keep = new Set(nextPins.map(pin => pin.button));
+      for (const { button } of pins) if (!keep.has(button)) button.remove();
+      pins = nextPins;
+      route = coordinates;
+      draw();
+    },
+  };
+}
+
+export function createQuestMap({ container, categories = {}, onSelect, onAvailability }) {
+  addMarkerStyles();
+  const view = document.createElement("div");
+  view.className = "quest-map-view";
+  view.dataset.ready = "false";
+  container.append(view);
+
+  function padding(focused) {
+    const { width, height } = container.getBoundingClientRect();
+    if (width <= 760) return { top: Math.min(45, height / 8), bottom: 36, left: 28, right: 28 };
+    if (!focused) return { top: 36, bottom: 38, left: Math.min(220, width / 5), right: 38 };
+    const plannerWidth = document.querySelector(".planner")?.getBoundingClientRect().width || 0;
+    const resultWidth = document.getElementById("result")?.getBoundingClientRect().width || 0;
+    return {
+      top: 45,
+      bottom: 45,
+      left: Math.min(plannerWidth + 38, width / 3),
+      right: Math.min(resultWidth + 38, width / 3),
+    };
+  }
+
+  const schematic = createSchematic(container, padding);
+  const pins = new Map();
+  let map;
+  let ready = false;
+  let activePins = [];
+  let route = [];
+  let cameraTargets;
+  let reported;
+  let wasFocused = false;
+
+  function availability(available, detail) {
+    if (reported === detail) return;
+    reported = detail;
+    onAvailability?.(available, detail);
+  }
+
+  function updateRoute() {
+    const coordinates = route.length === 2 ? route : [];
+    const source = map?.getSource("quest-pair");
+    source?.setData({
+      type: "FeatureCollection",
+      features: coordinates.length ? [{
+        type: "Feature",
+        geometry: { type: "LineString", coordinates },
+        properties: {},
+      }] : [],
+    });
+  }
+
+  function updateLiveMarkers() {
+    if (!map) return;
+    const active = new Set(activePins);
+    for (const entry of pins.values()) {
+      if (active.has(entry)) {
+        entry.marker ??= new window.maplibregl.Marker({ element: entry.button }).setLngLat(position(entry.venue));
+        if (!entry.inMap) entry.marker.addTo(map);
+        entry.inMap = true;
+      } else if (entry.inMap) {
+        entry.marker.remove();
+        entry.inMap = false;
+      }
+    }
+    updateRoute();
+  }
+
+  function fitLive(points, focused, animate) {
+    if (!map) return;
+    const inset = padding(focused);
+    const duration = animate ? controlsMotion() : 0;
+    if (points.length === 1) {
+      map.easeTo({
+        center: points[0],
+        zoom: Math.max(12.6, Math.min(map.getZoom(), 14)),
+        offset: [(inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2],
+        duration,
+      });
+      return;
+    }
+    const bounds = new window.maplibregl.LngLatBounds(points[0], points[0]);
+    for (const point of points.slice(1)) bounds.extend(point);
+    map.fitBounds(bounds, { padding: inset, maxZoom: focused ? 14 : 11.5, duration });
+  }
+
+  function focusPoints(points, focused, animate) {
+    wasFocused = focused;
+    cameraTargets = points;
+    schematic.fit(points, focused);
+    if (ready) fitLive(points, focused, animate);
+  }
+
+  queueMicrotask(() => {
+    if (!ready) availability(true, "overview");
+  });
+  try {
+    if (window.maplibregl?.Map) {
+      map = new window.maplibregl.Map({
+        container: view,
+        style: londonStyle(),
+        center: LONDON_CENTER,
+        zoom: 10.85,
+        minZoom: 8.6,
+        maxZoom: 18,
+        maxBounds: [[-0.88, 51.05], [0.75, 51.95]],
+        renderWorldCopies: false,
+        dragRotate: false,
+        pitchWithRotate: false,
+        attributionControl: { compact: true },
+      });
+      map.getCanvas().setAttribute("aria-label", "Interactive London street map");
+      fitLive(LONDON_BOUNDS, false, false);
+
+      // A styled WebGL canvas can load before the first vector tiles arrive.
+      // Keep the schematic visible until the street map actually has data.
+      const showLive = () => {
+        if (ready || !map.isStyleLoaded() || !map.queryRenderedFeatures({ layers: ["road-primary", "water"] }).length) return;
+        ready = true;
+        if (!map.getSource("quest-pair")) {
+          map.addSource("quest-pair", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          map.addLayer({
+            id: "quest-pair",
+            source: "quest-pair",
+            type: "line",
+            paint: { "line-width": 2.5, "line-color": "#e9ed92", "line-dasharray": [1.2, 2.4], "line-opacity": 0.9 },
+          });
+        }
+        updateLiveMarkers();
+        view.dataset.ready = "true";
+        schematic.element.hidden = true;
+        if (cameraTargets) fitLive(cameraTargets, wasFocused, false);
+        availability(true, "streets");
+      };
+      map.on("idle", showLive);
+      map.on("sourcedata", showLive);
+
+      map.on("webglcontextlost", () => {
+        ready = false;
+        view.dataset.ready = "false";
+        schematic.element.hidden = false;
+        schematic.fit(cameraTargets || LONDON_BOUNDS, wasFocused);
+        schematic.setPins(activePins.map(({ backupButton, venue }) => ({ button: backupButton, venue })), route);
+        availability(true, "overview");
+      });
+    }
+  } catch {
+    map?.remove();
+    map = undefined;
+  }
+
+  function resize() {
+    map?.resize();
+    if (cameraTargets) {
+      const { width } = container.getBoundingClientRect();
+      if (width !== lastWidth) focusPoints(cameraTargets, wasFocused, false);
+    } else if (!ready) {
+      schematic.fit(LONDON_BOUNDS, false);
+    }
+    lastWidth = container.getBoundingClientRect().width;
+    schematic.draw();
+  }
+  let lastWidth = container.getBoundingClientRect().width;
+  new ResizeObserver(resize).observe(container);
+
+  return {
+    setVenues(venues, { selectedId, followUpId } = {}) {
+      const valid = venues.filter(venue => Number.isFinite(venue.lng) && Number.isFinite(venue.lat));
+      activePins = valid.map(venue => {
+        if (!pins.has(venue.id)) {
+          const category = categories[venue.category] || {};
+          pins.set(venue.id, { venue, button: makePin(venue, category, onSelect), backupButton: makePin(venue, category, onSelect) });
+        }
+        const entry = pins.get(venue.id);
+        showSelection(entry.button, venue.id, selectedId, followUpId);
+        showSelection(entry.backupButton, venue.id, selectedId, followUpId);
+        return entry;
+      });
+      const first = valid.find(venue => venue.id === selectedId);
+      const second = valid.find(venue => venue.id === followUpId);
+      route = first && second ? [position(first), position(second)] : [];
+      schematic.setPins(activePins.map(({ backupButton, venue }) => ({ button: backupButton, venue })), route);
+      if (ready) updateLiveMarkers();
+    },
+    focus(venue) {
+      focusPoints([position(venue)], true, true);
+    },
+    fit(venues) {
+      if (venues.length) focusPoints(venues.map(position), true, true);
+    },
+    reset() {
+      focusPoints(LONDON_BOUNDS, false, true);
+    },
+    zoomIn() {
+      if (ready) map.zoomIn({ duration: controlsMotion() });
+      else schematic.zoom(0.75);
+    },
+    zoomOut() {
+      if (ready) map.zoomOut({ duration: controlsMotion() });
+      else schematic.zoom(-0.75);
+    },
+    resize,
+  };
+}
