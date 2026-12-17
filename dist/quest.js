@@ -6,16 +6,15 @@ const londonWeekday = new Intl.DateTimeFormat("en-GB", {
 });
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const nextCategories = {
-  food: ["odd", "rogue", "art", "pub", "vintage"],
-  art: ["pub", "food", "cafe", "odd", "rogue"],
-  odd: ["cafe", "pub", "food", "art"],
-  rogue: ["pub", "cafe", "food", "art"],
-  cafe: ["odd", "vintage", "art", "rogue", "cinema"],
-  vintage: ["cafe", "food", "odd", "pub", "rogue"],
-  cinema: ["pub", "food", "cafe"],
-  music: ["food", "pub", "nightlife"],
-  pub: ["music", "food", "cinema", "odd"],
-  nightlife: ["food", "music", "pub"]
+  food: ["culture", "listening", "pub", "cinema", "vintage"],
+  culture: ["pub", "food", "cafe", "listening", "cinema"],
+  cafe: ["culture", "vintage", "cinema", "listening"],
+  vintage: ["cafe", "food", "culture", "pub"],
+  cinema: ["pub", "food", "cafe", "listening"],
+  music: ["food", "pub", "listening", "nightlife", "culture"],
+  listening: ["food", "culture", "nightlife", "music", "pub"],
+  pub: ["music", "food", "cinema", "culture", "listening"],
+  nightlife: ["food", "music", "listening", "pub"]
 };
 
 function availableOn(date, venues) {
@@ -83,10 +82,12 @@ function nextPlans(plan, criteria, nearby) {
         plan.stops.some(previous => previous.venue.id === venue.id)) continue;
 
     const rank = preferences.indexOf(venue.category);
-    const variety = plan.stops.filter(previous => previous.venue.category === venue.category).length;
+    const variety = plan.stops.filter(({ venue: previous }) => previous.category === venue.category &&
+      (venue.category !== "culture" || previous.kind === venue.kind)).length;
     const preference = rank < 0 ? 1 : 9 - rank * 1.6;
+    const moodFit = venue.moods.includes(criteria.mood) ? (criteria.mood === "date" ? 2 : 0.5) : 0;
     const score = plan.score + preference - variety * 3 - walk / 6 +
-      (venue.area === last.area ? 1 : 0) + (venue.moods.includes(criteria.mood) ? 0.5 : 0);
+      (venue.area === last.area ? 1 : 0) + moodFit;
     options.push({
       stops: [...plan.stops, stop],
       priceMin: addPrice(plan.priceMin, venue.priceMin),
@@ -138,7 +139,7 @@ export function rollQuest(venues, criteria, previousId, date = new Date(), rando
   const available = availableOn(date, venues);
   const matches = available.filter(venue =>
     criteria.categories.has(venue.category) &&
-    (criteria.mood === "any" || (criteria.mood === "rogue" ? venue.category === "rogue" : venue.moods.includes(criteria.mood))) &&
+    (criteria.mood === "any" || venue.moods.includes(criteria.mood)) &&
     (!criteria.matchesPlace || criteria.matchesPlace(venue)) &&
     venue.priceMax <= criteria.budget &&
     venue.duration <= criteria.time

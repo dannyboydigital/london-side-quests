@@ -9,13 +9,37 @@ const form = byId("quest-form");
 const result = byId("result");
 const status = byId("status");
 const areaSelect = byId("area");
-const filterInputs = [...document.querySelectorAll('input[name="category"]')];
+const filterInputs = Object.entries(categories).map(([category, details]) => {
+  const label = document.createElement("label");
+  label.style.setProperty("--category", details.color);
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.name = "category";
+  input.value = category;
+  input.checked = true;
+  input.addEventListener("change", filtersChanged);
+  const symbol = document.createElement("span");
+  symbol.className = "legend-icon";
+  symbol.setAttribute("aria-hidden", "true");
+  symbol.innerHTML = details.icon;
+  const name = document.createElement("span");
+  name.textContent = details.label;
+  label.append(input, symbol, name);
+  byId("category-filters").append(label);
+  return input;
+});
 const venueById = new Map(venues.map(venue => [venue.id, venue]));
 const mobile = matchMedia("(max-width: 760px)");
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const areas = {
+  "east-south-east": new Set([
+    "Dalston", "Hackney", "Hackney Central", "Hackney Road", "Hackney Wick", "London Fields", "Broadway Market",
+    "De Beauvoir", "Clapton", "Stoke Newington", "Well Street", "Haggerston", "Hoxton", "Shoreditch",
+    "Bethnal Green", "Mile End", "Bow", "Stepney", "Canning Town", "Leamouth", "Stratford", "Homerton",
+    "Forest Gate", "Leyton", "Leytonstone", "Walthamstow", "Whitechapel", "Spitalfields", "Brick Lane",
+    "Columbia Road", "Victoria Park", "Bermondsey", "South Bermondsey", "Deptford", "New Cross", "Peckham"
+  ]),
   hampstead: new Set(["Hampstead", "Hampstead Heath", "South End Green", "South Hampstead", "West Hampstead", "Belsize Park"]),
-  "dalston-hackney": new Set(["Dalston", "Hackney", "Hackney Central", "Hackney Road", "Hackney Wick", "London Fields", "Broadway Market", "De Beauvoir", "Clapton", "Stoke Newington", "Well Street"]),
   "highbury-islington": new Set(["Highbury", "Islington", "Angel", "Canonbury", "Barnsbury"]),
   "camden-kentish-town": new Set(["Camden Town", "Kentish Town", "Kentish Town West", "Primrose Hill", "Chalk Farm"]),
   "soho-west-end": new Set(["Soho", "West End", "Chinatown", "Charing Cross", "Fitzrovia", "St James’s"])
@@ -131,7 +155,7 @@ function placeContent(venue, index, count) {
   const title = index ? "h3" : "h2";
   const headingId = index ? `stop-${venue.id}` : "result-title";
   const marker = count > 1 ? `<span class="stop-number" aria-label="Stop ${index + 1}">${index + 1}</span>` : "";
-  return `<p class="eyebrow" style="color:${category.color}">${marker}${category.icon} ${encode(category.label)} <span>·</span> ${encode(venue.area)}</p>
+  return `<p class="eyebrow" style="color:${category.color}">${marker}${category.icon} ${encode(venue.kind ?? category.label)} <span>·</span> ${encode(venue.area)}</p>
     <${title} id="${encode(headingId)}" tabindex="-1" class="result-title">${encode(venue.name)}</${title}>
     <p class="result-meta"><span>${money(venue.priceMin, venue.priceMax)}</span><span>${minutes(venue.duration)}</span></p>
     <p class="result-description">${encode(venue.description)}</p>
@@ -258,18 +282,6 @@ areaSelect.addEventListener("change", () => {
   const matches = visibleVenues();
   if (matches.length) map.fit(matches);
 });
-for (const input of filterInputs) {
-  const category = categories[input.value];
-  if (category) {
-    const symbol = document.createElement("span");
-    symbol.className = "legend-icon";
-    symbol.setAttribute("aria-hidden", "true");
-    symbol.innerHTML = category.icon;
-    input.after(symbol);
-  }
-  input.addEventListener("change", filtersChanged);
-}
-
 result.addEventListener("click", async event => {
   const button = event.target.closest("button");
   if (!button || !current) return;

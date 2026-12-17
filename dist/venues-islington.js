@@ -1,7 +1,7 @@
 // Area additions for Highbury, Canonbury and Islington. Pins use venue or nearby postcode coordinates.
 export const islingtonVenues = [
   {
-    id: 'gillespie-park', name: 'Gillespie Park', category: 'rogue', area: 'Highbury',
+    id: 'gillespie-park', name: 'Gillespie Park', category: 'culture', kind: 'Outdoors', area: 'Highbury',
     lat: 51.55808, lng: -0.10671, priceMin: 0, priceMax: 0, duration: 35, moods: ['outdoors', 'curious'],
     description: 'Slip behind the stadium into a nature reserve with ponds, meadow paths and railway edges.',
     timing: 'Free. Closes at dusk and on Emirates Stadium event days.',
@@ -9,7 +9,7 @@ export const islingtonVenues = [
     mapQuery: 'Gillespie Park, Ecology Centre entrance, 191 Drayton Park, London N5 1PH'
   },
   {
-    id: 'olden-community-garden', name: 'Olden Community Garden', category: 'rogue', area: 'Highbury',
+    id: 'olden-community-garden', name: 'Olden Community Garden', category: 'culture', kind: 'Outdoors', area: 'Highbury',
     lat: 51.55234, lng: -0.10458, priceMin: 0, priceMax: 0, duration: 30, moods: ['outdoors', 'curious', 'date'],
     description: 'Woodland paths, an orchard and a wildlife pond on a former railway embankment behind Whistler Street.',
     timing: 'Visits on selected Tuesdays and Saturdays, February to November. Check the garden’s own dates.',
@@ -17,7 +17,7 @@ export const islingtonVenues = [
     mapQuery: 'Olden Community Garden, opposite 22 Whistler Street, London N5 1NH'
   },
   {
-    id: 'new-river-walk-canonbury', name: 'New River Walk', category: 'rogue', area: 'Canonbury',
+    id: 'new-river-walk-canonbury', name: 'New River Walk', category: 'culture', kind: 'Outdoors', area: 'Canonbury',
     lat: 51.54436, lng: -0.09425, priceMin: 0, priceMax: 0, duration: 30, moods: ['outdoors', 'curious', 'date'],
     description: 'Follow the old water supply through leafy Canonbury. Look for footbridges, ducks and a brick hut by the water.',
     timing: 'Free. Best in daylight; check for path works after heavy rain.',
@@ -25,28 +25,28 @@ export const islingtonVenues = [
     mapQuery: 'New River Walk, Willow Bridge Road entrance, Canonbury, Islington, London'
   },
   {
-    id: 'canonbury-square-gardens', name: 'Canonbury Square Gardens', category: 'odd', area: 'Canonbury',
+    id: 'canonbury-square-gardens', name: 'Canonbury Square Gardens', category: 'culture', kind: 'Outdoors', area: 'Canonbury',
     lat: 51.54358, lng: -0.10049, priceMin: 0, priceMax: 0, duration: 20, moods: ['outdoors', 'cosy', 'culture', 'date'],
     description: 'Take the bench route around this pocket of Georgian terraces. The planted beds are looked after by neighbours.',
     timing: 'Free. Visit in daylight.',
     url: 'https://www.friendsofcanonburysquare.org.uk/', mapQuery: 'Canonbury Square Gardens, Canonbury Square, London N1'
   },
   {
-    id: 'culpeper-community-garden', name: 'Culpeper Community Garden', category: 'rogue', area: 'Angel',
+    id: 'culpeper-community-garden', name: 'Culpeper Community Garden', category: 'culture', kind: 'Outdoors', area: 'Angel',
     lat: 51.53489, lng: -0.10972, priceMin: 0, priceMax: 0, duration: 25, moods: ['outdoors', 'cosy', 'curious', 'date'],
     description: 'Behind Chapel Market, a network of tiny planted plots leads to a pond, a lawn and a useful quiet bench.',
     timing: 'Use the Tolpuddle Street entrance through Culpeper Park. Check seasonal gate hours.',
     url: 'https://www.culpeper.org.uk/visit', mapQuery: 'Culpeper Community Garden, Tolpuddle Street entrance, Angel, London'
   },
   {
-    id: 'arlington-square-gardens', name: 'Arlington Square Gardens', category: 'rogue', area: 'Islington',
+    id: 'arlington-square-gardens', name: 'Arlington Square Gardens', category: 'culture', kind: 'Outdoors', area: 'Islington',
     lat: 51.53526, lng: -0.09186, priceMin: 0, priceMax: 0, duration: 20, moods: ['outdoors', 'cosy', 'date', 'curious'],
     description: 'A volunteer-tended square on the back streets above the canal, with deep flower borders and benches in the shade.',
     timing: 'Free. Open by day and closed overnight.',
     url: 'https://www.arlingtonassociation.org.uk/about', mapQuery: 'Arlington Square Gardens, Arlington Square, Islington, London N1 7DR'
   },
   {
-    id: 'barnsbury-wood', name: 'Barnsbury Wood', category: 'rogue', area: 'Barnsbury',
+    id: 'barnsbury-wood', name: 'Barnsbury Wood', category: 'culture', kind: 'Outdoors', area: 'Barnsbury',
     lat: 51.54180, lng: -0.11504, priceMin: 0, priceMax: 0, duration: 20, moods: ['outdoors', 'curious', 'date'],
     description: 'A pocket nature reserve behind the terraced houses. Catch its short opening window for a wander beneath the trees.',
     timing: 'Tuesdays 2–4pm. Additional Saturday afternoons usually run July to September.',
@@ -54,7 +54,7 @@ export const islingtonVenues = [
     mapQuery: 'Barnsbury Wood nature reserve, Crescent Street entrance, Barnsbury, London N1 1BW'
   },
   {
-    id: 'islington-museum', name: 'Islington Museum', category: 'art', area: 'Islington',
+    id: 'islington-museum', name: 'Islington Museum', category: 'culture', kind: 'Museum', area: 'Islington',
     lat: 51.52601, lng: -0.10421, priceMin: 0, priceMax: 0, duration: 40, moods: ['culture', 'curious', 'cosy'],
     description: 'Find the borough’s stranger stories under Finsbury Library, from Joe Orton’s altered library books to local political relics.',
     timing: 'Free. The museum closes from 1 to 2pm for lunch.',
@@ -62,14 +62,14 @@ export const islingtonVenues = [
     mapQuery: 'Islington Museum, under Finsbury Library, 245 St John Street, London EC1V 4NB'
   },
   {
-    id: 'victoria-miro-wharf-road', name: 'Victoria Miro', category: 'art', area: 'Islington',
+    id: 'victoria-miro-wharf-road', name: 'Victoria Miro', category: 'culture', kind: 'Gallery', area: 'Islington',
     lat: 51.53038, lng: -0.09501, priceMin: 0, priceMax: 0, duration: 50, moods: ['culture', 'curious', 'date'],
     description: 'Two contemporary gallery spaces with a waterside sculpture garden tucked between them.',
     timing: 'Free when exhibitions are on. Check exhibition dates and holiday closures.',
     days: [2, 3, 4, 5, 6], url: 'https://www.victoria-miro.com/visit/', mapQuery: 'Victoria Miro, 16 Wharf Road, London N1 7RW'
   },
   {
-    id: 'kings-head-theatre', name: 'King’s Head Theatre', category: 'art', area: 'Islington',
+    id: 'kings-head-theatre', name: 'King’s Head Theatre', category: 'culture', kind: 'Theatre', area: 'Islington',
     lat: 51.53836, lng: -0.10276, priceMin: 15, priceMax: 45, duration: 95, moods: ['culture', 'date', 'night-out', 'curious'],
     description: 'An intimate theatre with a long queer fringe history, now in a purpose-built room behind its former pub home.',
     timing: 'Check the programme and book a performance. Enter from Islington Square.',

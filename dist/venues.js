@@ -1,10 +1,13 @@
 // Prices are planning estimates in GBP per person. Pub estimates cover a drink,
 // venue pins are approximate, and map queries identify the exact destination.
-import { artRogueVenues } from "./venues-art-rogue.js";
+import { cultureVenues } from "./venues-culture.js";
 import { foodNightVenues } from "./venues-food-night.js";
 import { northVenues } from "./venues-north.js";
 import { hampsteadVenues } from "./venues-hampstead.js";
 import { islingtonVenues } from "./venues-islington.js";
+import { eastCultureVenues } from "./venues-east-culture.js";
+import { eastFoodVenues } from "./venues-east-food.js";
+import { eastMusicVenues } from "./venues-east-music.js";
 
 export const venues = [
   {
@@ -128,85 +131,85 @@ export const venues = [
     timing: 'Free to browse. Shopping costs extra.', url: 'https://www.beyondretro.info/pages/store-locator-dalston', mapQuery: 'Beyond Retro Dalston, 92–100 Stoke Newington Road, London N16 7XB',
   },
   {
-    id: 'barbican', name: 'Barbican Centre', category: 'art', area: 'Barbican',
+    id: 'barbican', name: 'Barbican Centre', category: 'culture', kind: 'Arts centre', area: 'Barbican',
     lat: 51.5201, lng: -0.0938, priceMin: 0, priceMax: 0, duration: 50, moods: ['culture', 'curious', 'date'],
     description: 'Explore the Brutalist terraces and foyers, then check what’s on in the free exhibition spaces.',
     timing: 'Conservatory visits require a timed ticket. Restoration starts in early 2027.', url: 'https://www.barbican.org.uk/your-visit/free-things-to-do', mapQuery: 'Barbican Centre, Silk Street, London EC2Y 8DS',
   },
   {
-    id: 'whitechapel-gallery', name: 'Whitechapel Gallery', category: 'art', area: 'Whitechapel',
+    id: 'whitechapel-gallery', name: 'Whitechapel Gallery', category: 'culture', kind: 'Gallery', area: 'Whitechapel',
     lat: 51.5160, lng: -0.0702, priceMin: 0, priceMax: 0, duration: 55, moods: ['culture', 'curious', 'date'],
     description: 'Dip into the free contemporary exhibitions at the gallery beside Aldgate East station.',
     timing: 'General admission is free. Some exhibitions are ticketed.', url: 'https://www.whitechapelgallery.org/visit/', mapQuery: 'Whitechapel Gallery, 77 Whitechapel High Street, London E1 7QX',
   },
   {
-    id: 'south-london-gallery', name: 'South London Gallery', category: 'art', area: 'Camberwell',
+    id: 'south-london-gallery', name: 'South London Gallery', category: 'culture', kind: 'Gallery', area: 'Camberwell',
     lat: 51.4740, lng: -0.0800, priceMin: 0, priceMax: 0, duration: 60, moods: ['culture', 'curious', 'date'],
     description: 'Free contemporary art across the main gallery and a converted fire station on Peckham Road.',
     url: 'https://www.southlondongallery.org/', mapQuery: 'South London Gallery, 65 Peckham Road, London SE5 8UH',
   },
   {
-    id: 'grant-museum', name: 'Grant Museum of Zoology', category: 'odd', area: 'Bloomsbury',
+    id: 'grant-museum', name: 'Grant Museum of Zoology', category: 'culture', kind: 'Museum', area: 'Bloomsbury',
     lat: 51.5237, lng: -0.1343, priceMin: 0, priceMax: 0, duration: 40, moods: ['culture', 'curious', 'date'],
     description: 'Look for the jar of moles among the skeletons and specimens in UCL’s Victorian teaching collection.',
     timing: 'Free entry. Check museum opening days.', url: 'https://www.ucl.ac.uk/engage/museums-collections/grant-museum-zoology/visit-grant-museum-zoology', mapQuery: 'Grant Museum of Zoology, 21 University Street, London WC1E 6DE',
   },
   {
-    id: 'soane-museum', name: 'Sir John Soane’s Museum', category: 'odd', area: 'Holborn',
+    id: 'soane-museum', name: 'Sir John Soane’s Museum', category: 'culture', kind: 'Museum', area: 'Holborn',
     lat: 51.5170, lng: -0.1173, priceMin: 0, priceMax: 0, duration: 55, moods: ['culture', 'curious', 'date'],
     description: 'Squeeze through an architect’s cabinet of curiosities and look for the alabaster sarcophagus.',
     timing: 'Free general admission. Check opening days.', url: 'https://www.soane.org/your-visit', mapQuery: 'Sir John Soane’s Museum, 13 Lincoln’s Inn Fields, London WC2A 3BP',
   },
   {
-    id: 'highgate-cemetery', name: 'Karl Marx’s Grave', category: 'odd', area: 'Highgate',
+    id: 'highgate-cemetery', name: 'Karl Marx’s Grave', category: 'culture', kind: 'Cemetery', area: 'Highgate',
     lat: 51.5668, lng: -0.1452, priceMin: 10, priceMax: 10, duration: 60, moods: ['culture', 'curious', 'outdoors', 'date'],
     description: 'Follow the East Cemetery paths to Karl Marx’s grave in the wooded Victorian cemetery.',
     timing: 'The day ticket covers the East Cemetery. Check last entry.', url: 'https://highgatecemetery.org/', mapQuery: 'Highgate Cemetery East Entrance, Swain’s Lane, London N6 6PJ',
   },
   {
-    id: 'john-snow-pump', name: 'John Snow Pump', category: 'odd', area: 'Soho',
+    id: 'john-snow-pump', name: 'John Snow Pump', category: 'culture', kind: 'Hidden spot', area: 'Soho',
     lat: 51.5134, lng: -0.1365, priceMin: 0, priceMax: 0, duration: 15, moods: ['culture', 'curious', 'outdoors'],
     description: 'Find the replica water pump that marks John Snow’s investigation of the 1854 cholera outbreak.',
     url: 'https://www.lshtm.ac.uk/newsevents/news/2019/john-snow-memorial-pump-marking-historic-cholera-outbreak-reinstalled-its', mapQuery: 'John Snow Water Pump, Broadwick Street, Soho, London',
   },
   {
-    id: 'postmans-park', name: 'Postman’s Park', category: 'odd', area: 'City of London',
+    id: 'postmans-park', name: 'Postman’s Park', category: 'culture', kind: 'Outdoors', area: 'City of London',
     lat: 51.5168, lng: -0.0975, priceMin: 0, priceMax: 0, duration: 25, moods: ['culture', 'curious', 'outdoors', 'date'],
     description: 'Read the hand-lettered tiles in a tucked-away garden commemorating everyday acts of bravery.',
     timing: 'Check the garden’s gate times.', url: 'https://www.cityoflondon.gov.uk/things-to-do/city-gardens/find-a-garden/postmans-park', mapQuery: 'Postman’s Park, King Edward Street, London EC1A 7BT',
   },
   {
-    id: 'camley-street', name: 'Camley Street Natural Park', category: 'odd', area: 'King’s Cross',
+    id: 'camley-street', name: 'Camley Street Natural Park', category: 'culture', kind: 'Outdoors', area: 'King’s Cross',
     lat: 51.5344, lng: -0.1283, priceMin: 0, priceMax: 0, duration: 35, moods: ['curious', 'outdoors', 'date'],
     description: 'Duck into an urban nature reserve by Regent’s Canal and see what’s moving around the ponds.',
     url: 'https://www.wildlondon.org.uk/nature-reserves/camley-street-natural-park', mapQuery: 'Camley Street Natural Park, 12 Camley Street, London N1C 4PW',
   },
   {
-    id: 'spitalfields-ossuary', name: 'Spitalfields Charnel House', category: 'odd', area: 'Spitalfields',
+    id: 'spitalfields-ossuary', name: 'Spitalfields Charnel House', category: 'culture', kind: 'Hidden spot', area: 'Spitalfields',
     lat: 51.5196, lng: -0.0772, priceMin: 0, priceMax: 0, duration: 15, moods: ['culture', 'curious', 'outdoors'],
     description: 'Look down from Bishops Square at the remains of a medieval charnel house beneath the modern plaza.',
     url: 'https://historicengland.org.uk/listing/the-list/list-entry/1001982', mapQuery: 'Spitalfields Charnel House, Bishops Square, London E1 6EG',
   },
   {
-    id: 'viktor-wynd', name: 'Viktor Wynd Museum', category: 'odd', area: 'Hackney',
+    id: 'viktor-wynd', name: 'Viktor Wynd Museum', category: 'culture', kind: 'Museum', area: 'Hackney',
     lat: 51.5347, lng: -0.0575, priceMin: 10, priceMax: 16, duration: 45, moods: ['culture', 'curious', 'date'],
     description: 'Descend into a tiny museum full of macabre curios, taxidermy and strange artefacts.',
     timing: 'Check admission and book a slot if needed.', url: 'https://thelasttuesdaysociety.org/visiting-the-museum/', mapQuery: 'The Viktor Wynd Museum of Curiosities, 11 Mare Street, London E8 4RP',
   },
   {
-    id: 'bowie-mural', name: 'David Bowie Mural', category: 'odd', area: 'Brixton',
+    id: 'bowie-mural', name: 'David Bowie Mural', category: 'culture', kind: 'Hidden spot', area: 'Brixton',
     lat: 51.4629, lng: -0.1150, priceMin: 0, priceMax: 0, duration: 15, moods: ['culture', 'curious', 'outdoors'],
     description: 'Stop by the huge Aladdin Sane portrait on the side of Morleys, a few streets from Brixton’s food market.',
     url: 'https://www.brixtonsociety.org.uk/local-history/brixton-murals/david-bowie/', mapQuery: 'David Bowie Mural, Tunstall Road, Brixton, London SW9 8EH',
   },
   {
-    id: 'brixton-windmill', name: 'Brixton Windmill', category: 'odd', area: 'Brixton',
+    id: 'brixton-windmill', name: 'Brixton Windmill', category: 'culture', kind: 'Hidden spot', area: 'Brixton',
     lat: 51.4532, lng: -0.1238, priceMin: 0, priceMax: 0, duration: 35, moods: ['culture', 'curious', 'outdoors'],
     description: 'Find a working windmill behind the houses on Brixton Hill.',
     timing: 'See it from the gardens or check ahead for a tour.', url: 'https://www.brixtonwindmill.org/visit/plan-your-visit/', mapQuery: 'Brixton Windmill, Windmill Gardens, 100 Blenheim Gardens, London SW2 5DA',
   },
   {
-    id: 'gods-own-junkyard', name: 'God’s Own Junkyard', category: 'odd', area: 'Walthamstow',
+    id: 'gods-own-junkyard', name: 'God’s Own Junkyard', category: 'culture', kind: 'Hidden spot', area: 'Walthamstow',
     lat: 51.5823, lng: -0.0098, priceMin: 0, priceMax: 0, duration: 40, moods: ['culture', 'curious', 'date'],
     description: 'Look through a warehouse packed with neon signs, old props and bits of luminous lettering.',
     timing: 'Check public opening days.', url: 'https://www.godsownjunkyard.co.uk/', mapQuery: 'God’s Own Junkyard, 121 Shernhall Street, London E17 9HQ',
@@ -230,13 +233,13 @@ export const venues = [
     timing: 'Check the programme and book a screening.', url: 'https://www.thearzner.com/', mapQuery: 'The Arzner, 10 Bermondsey Square, London SE1 3UN',
   },
   {
-    id: 'brilliant-corners', name: 'Brilliant Corners', category: 'music', area: 'Dalston',
+    id: 'brilliant-corners', name: 'Brilliant Corners', category: 'listening', area: 'Dalston',
     lat: 51.5419, lng: -0.0758, priceMin: 8, priceMax: 20, duration: 75, moods: ['culture', 'cosy', 'date', 'night-out'],
     description: 'Have a drink and hear records on a serious sound system at this Kingsland Road listening bar.',
     timing: 'The estimate covers drinks. Check the listings for events.', url: 'https://brilliantcornerslondon.co.uk/', mapQuery: 'Brilliant Corners, 470 Kingsland Road, London E8 4AE',
   },
   {
-    id: 'jumbi', name: 'Jumbi', category: 'music', area: 'Peckham',
+    id: 'jumbi', name: 'Jumbi', category: 'listening', area: 'Peckham',
     lat: 51.4691, lng: -0.0650, priceMin: 7, priceMax: 19, duration: 75, moods: ['culture', 'date', 'night-out'],
     description: 'A Peckham hi-fi bar rooted in Afro-Caribbean sounds. Check who’s playing and settle in with a drink.',
     timing: 'The estimate covers drinks. Some nights are ticketed.', url: 'https://www.jumbipeckham.com/', mapQuery: 'Jumbi, Unit 4.1, 133 Copeland Road, London SE15 3SN',
@@ -307,9 +310,12 @@ export const venues = [
     description: 'An independent Peckham corner pub to wind down in after a gallery or a bite.',
     url: 'https://themontpelier.net/particulars/', mapQuery: 'The Montpelier, 43 Choumert Road, London SE15 4AR',
   },
-  ...artRogueVenues,
+  ...cultureVenues,
   ...foodNightVenues,
   ...northVenues,
   ...hampsteadVenues,
   ...islingtonVenues,
+  ...eastCultureVenues,
+  ...eastFoodVenues,
+  ...eastMusicVenues,
 ];

@@ -1,10 +1,11 @@
 const CACHE_PREFIX = "london-side-quests-";
-const CACHE = CACHE_PREFIX + "v4";
+const CACHE = CACHE_PREFIX + "v5";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./map.js",
   "./venues.js", "./categories.js", "./quest.js", "./config.js", "./live.js",
-  "./venues-art-rogue.js", "./venues-food-night.js", "./venues-north.js",
+  "./venues-culture.js", "./venues-food-night.js", "./venues-north.js",
   "./venues-hampstead.js", "./venues-islington.js",
+  "./venues-east-culture.js", "./venues-east-food.js", "./venues-east-music.js",
   "./manifest.webmanifest", "./icon.svg", "./icons/apple-touch-icon.png",
   "./icons/icon-192.png", "./icons/icon-512.png"
 ];

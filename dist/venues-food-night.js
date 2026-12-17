@@ -313,7 +313,7 @@ export const foodNightVenues = [
     scheduleOnly: true, url: 'https://ra.co/clubs/185559', mapQuery: 'Colour Factory, Queen’s Yard, London E9 5EN',
   },
   {
-    id: 'bambi-listening-bar', name: 'Bambi', category: 'music', area: 'London Fields',
+    id: 'bambi-listening-bar', name: 'Bambi', category: 'listening', area: 'London Fields',
     lat: 51.5376, lng: -0.0591, priceMin: 7, priceMax: 19, duration: 80, moods: ['night-out', 'cosy', 'date'],
     description: 'Settle in at a London Fields listening bar with warm lighting, vinyl sets and a serious sound system.',
     timing: 'The estimate is for drinks. Check the separately priced food menu.',
@@ -327,7 +327,7 @@ export const foodNightVenues = [
     url: 'https://www.cafeoto.info/', mapQuery: 'Café OTO, 18–22 Ashwin Street, London E8 3DL',
   },
   {
-    id: 'all-my-friends-wick', name: 'All My Friends', category: 'music', area: 'Hackney Wick',
+    id: 'all-my-friends-wick', name: 'All My Friends', category: 'listening', area: 'Hackney Wick',
     lat: 51.5434, lng: -0.0236, priceMin: 5, priceMax: 17, duration: 75, moods: ['night-out', 'cosy', 'date'],
     description: 'Have a drink, browse records and listen to a DJ set at this laid-back bar by the canal.',
     timing: 'The estimate covers drinks. Check the listings before planning around a set.',

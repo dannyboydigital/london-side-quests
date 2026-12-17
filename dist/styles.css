@@ -12,16 +12,6 @@
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-title: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-label: 'IBM Plex Mono', ui-monospace, monospace;
-  --food: #ff8a78;
-  --cafe: #e9b58c;
-  --pub: #e9c991;
-  --vintage: #f6acdf;
-  --art: #8fe5dd;
-  --odd: #ffdc74;
-  --cinema: #a8adff;
-  --music: #a6d984;
-  --nightlife: #dc9ffb;
-  --rogue: #fd874f;
   --metal: linear-gradient(166deg, #232937 0%, #151b28 37%, #0d111c 85%);
   --well: linear-gradient(180deg, #101420 0%, #192333 100%);
   --panel-shadow: inset 0 1px #ffffff21, 0 5px 0 #04070e90, 0 15px 30px #02030ca0;
@@ -386,17 +376,6 @@ select:hover { border-color: var(--muted); }
   border: 0;
   border-top: 1px solid var(--border-subtle);
 }
-
-[data-category=food] { --category: var(--food); }
-[data-category=cafe] { --category: var(--cafe); }
-[data-category=pub] { --category: var(--pub); }
-[data-category=vintage] { --category: var(--vintage); }
-[data-category=art] { --category: var(--art); }
-[data-category=odd] { --category: var(--odd); }
-[data-category=rogue] { --category: var(--rogue); }
-[data-category=cinema] { --category: var(--cinema); }
-[data-category=music] { --category: var(--music); }
-[data-category=nightlife] { --category: var(--nightlife); }
 
 #category-filters label {
   display: flex;
