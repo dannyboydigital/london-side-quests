@@ -42,9 +42,18 @@
         </div>
         <form id="quest-form">
           <div class="form-grid">
-            <label class="field field--wide" for="area-search">
-              <span>Place or neighbourhood</span>
-              <input id="area-search" type="search" placeholder="Anywhere in London" autocomplete="off">
+            <label class="field field--wide" for="area">
+              <span>Area</span>
+              <span class="select-shell">
+                <select id="area" name="area">
+                  <option value="">Anywhere in London</option>
+                  <option value="hampstead">Hampstead &amp; the Heath</option>
+                  <option value="dalston-hackney">Dalston &amp; Hackney</option>
+                  <option value="highbury-islington">Highbury &amp; Islington</option>
+                  <option value="camden-kentish-town">Camden &amp; Kentish Town</option>
+                  <option value="soho-west-end">Soho &amp; the West End</option>
+                </select>
+              </span>
             </label>
             <label class="field field--wide" for="mood">
               <span>Mood</span>

@@ -8,23 +8,21 @@ const byId = id => document.getElementById(id);
 const form = byId("quest-form");
 const result = byId("result");
 const status = byId("status");
-const areaSearch = byId("area-search");
+const areaSelect = byId("area");
 const filterInputs = [...document.querySelectorAll('input[name="category"]')];
 const venueById = new Map(venues.map(venue => [venue.id, venue]));
 const mobile = matchMedia("(max-width: 760px)");
 const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const areas = {
+  hampstead: new Set(["Hampstead", "Hampstead Heath", "South End Green", "South Hampstead", "West Hampstead", "Belsize Park"]),
+  "dalston-hackney": new Set(["Dalston", "Hackney", "Hackney Central", "Hackney Road", "Hackney Wick", "London Fields", "Broadway Market", "De Beauvoir", "Clapton", "Stoke Newington", "Well Street"]),
+  "highbury-islington": new Set(["Highbury", "Islington", "Angel", "Canonbury", "Barnsbury"]),
+  "camden-kentish-town": new Set(["Camden Town", "Kentish Town", "Kentish Town West", "Primrose Hill", "Chalk Farm"]),
+  "soho-west-end": new Set(["Soho", "West End", "Chinatown", "Charing Cross", "Fitzrovia", "St James’s"])
+};
 let current = null;
 let lastRollId = null;
 let showFallback = false;
-
-function normalisePlace(text) {
-  return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/['’]/g, "").toLowerCase();
-}
-
-const placeIndex = new Map(venues.map(venue => [
-  venue.id,
-  normalisePlace(`${venue.name} ${venue.area} ${venue.mapQuery}`)
-]));
 
 const map = createQuestMap({
   container: byId("map"),
@@ -45,10 +43,10 @@ const map = createQuestMap({
 });
 
 function getCriteria() {
-  const words = normalisePlace(areaSearch.value.trim()).split(/\s+/).filter(Boolean);
+  const neighbourhoods = areas[areaSelect.value];
   return {
     categories: new Set(filterInputs.filter(input => input.checked).map(input => input.value)),
-    matchesPlace: venue => words.every(word => placeIndex.get(venue.id).includes(word)),
+    matchesPlace: venue => !neighbourhoods || neighbourhoods.has(venue.area),
     mood: byId("mood").value,
     budget: Number(byId("budget").value),
     time: Number(byId("time").value),
@@ -59,8 +57,8 @@ function getCriteria() {
 function visibleVenues() {
   const criteria = getCriteria();
   const nextStops = new Set(current?.stops?.slice(1).map(({ venue }) => venue.id));
-  return venues.filter(venue => (criteria.categories.has(venue.category) && criteria.matchesPlace(venue)) ||
-    nextStops.has(venue.id));
+  return venues.filter(venue => criteria.matchesPlace(venue) &&
+    (criteria.categories.has(venue.category) || nextStops.has(venue.id)));
 }
 
 function encode(value) {
@@ -223,10 +221,10 @@ function selectPin(id) {
 form.addEventListener("submit", event => {
   event.preventDefault();
   const criteria = getCriteria();
-  const quest = rollQuest(venues, criteria, lastRollId);
+  const quest = rollQuest(venues.filter(criteria.matchesPlace), criteria, lastRollId);
   if (!quest) {
     status.textContent = criteria.categories.size
-      ? "No quest matches these filters. Try widening the search."
+      ? "No quest fits these settings. Try another area, more time or a higher budget."
       : "Turn on a map category to find a quest.";
     return;
   }
@@ -242,7 +240,8 @@ form.addEventListener("submit", event => {
 function filtersChanged() {
   const criteria = getCriteria();
   const first = current?.stops?.[0]?.venue;
-  if (current?.grouped || (first && (!criteria.categories.has(first.category) || !criteria.matchesPlace(first)))) {
+  const outsideArea = current?.stops?.some(({ venue }) => !criteria.matchesPlace(venue));
+  if (current?.grouped || outsideArea || (first && !criteria.categories.has(first.category))) {
     current = null;
     renderResult();
   }
@@ -250,10 +249,14 @@ function filtersChanged() {
   renderPins();
 }
 
-areaSearch.addEventListener("input", filtersChanged);
-areaSearch.addEventListener("change", () => {
+areaSelect.addEventListener("change", () => {
+  filtersChanged();
+  if (!areaSelect.value) {
+    map.reset();
+    return;
+  }
   const matches = visibleVenues();
-  if (areaSearch.value.trim() && matches.length > 0 && matches.length <= 16) map.fit(matches);
+  if (matches.length) map.fit(matches);
 });
 for (const input of filterInputs) {
   const category = categories[input.value];
@@ -279,7 +282,8 @@ result.addEventListener("click", async event => {
     renderPins();
     form.querySelector('[type="submit"]').focus({ preventScroll: true });
   } else if (button.matches("[data-add-stop]")) {
-    const extended = extendQuest(current, venues, getCriteria());
+    const criteria = getCriteria();
+    const extended = extendQuest(current, venues.filter(criteria.matchesPlace), criteria);
     if (!extended) {
       result.querySelector("[data-followup-status]").textContent = "No nearby stop fits this budget and time.";
       return;

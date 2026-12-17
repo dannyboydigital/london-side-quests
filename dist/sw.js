@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "london-side-quests-";
-const CACHE = CACHE_PREFIX + "v3";
+const CACHE = CACHE_PREFIX + "v4";
 const APP_SHELL = [
   "./", "./index.html", "./styles.css", "./app.js", "./map.js",
   "./venues.js", "./categories.js", "./quest.js", "./config.js", "./live.js",
