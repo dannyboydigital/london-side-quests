@@ -149,6 +149,7 @@ function londonStyle() {
 }
 
 const markerStyles = `
+  .quest-map, .quest-map-view .maplibregl-canvas-container, .quest-map-view .maplibregl-canvas { touch-action: none; }
   .quest-map-view, .quest-map-fallback { position: absolute; inset: 0; }
   .quest-map-view { background: #101220; }
   .quest-map-view[data-ready="false"] { visibility: hidden; }
@@ -156,7 +157,7 @@ const markerStyles = `
   .quest-map-fallback:active { cursor: grabbing; }
   .quest-map-fallback canvas { display: block; width: 100%; height: 100%; }
   .quest-pin-layer { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
-  .quest-pin-layer button { position: absolute; top: 0; left: 0; pointer-events: auto; }
+  .quest-pin-layer button { position: absolute; top: 0; left: 0; pointer-events: auto; touch-action: none; }
   .quest-map-fallback .quest-map-credit { position: absolute; right: .45rem; bottom: .25rem; color: #a3b5b8; font-size: .68rem; }
   .quest-map-fallback .quest-map-credit a { color: inherit; }
   .quest-map-view .maplibregl-ctrl-attrib { background-color: #13181ce8; color: #c2cbcb; }
@@ -216,14 +217,16 @@ function makePin(venue, category, onSelect) {
   return button;
 }
 
-function showSelection(button, id, selectedId, followUpId) {
-  button.setAttribute("aria-pressed", String(id === selectedId || id === followUpId));
-  if (!followUpId || (id !== selectedId && id !== followUpId)) {
+function showSelection(button, stopNumber, stopCount) {
+  button.setAttribute("aria-pressed", String(stopNumber !== undefined));
+  if (stopNumber === undefined || stopCount < 2) {
     delete button.dataset.number;
+    button.removeAttribute("aria-description");
     return;
   }
-  button.dataset.number = id === selectedId ? "1" : "2";
+  button.dataset.number = String(stopNumber);
   button.lastElementChild.textContent = button.dataset.number;
+  button.setAttribute("aria-description", `Stop ${stopNumber} of ${stopCount}`);
 }
 
 // Approximate Thames centreline through published crossing coordinates.
@@ -293,7 +296,7 @@ function createSchematic(container, padding, onDraw) {
   let camera;
   let project;
   let route = [];
-  let drag;
+  const pointers = new Map();
   const context = canvas.getContext("2d");
 
   function draw() {
@@ -348,13 +351,13 @@ function createSchematic(container, padding, onDraw) {
       context.font = "11px ui-monospace, monospace";
       context.fillStyle = "#899498";
       for (const [name, lng, lat] of DISTRICTS) context.fillText(name, ...locate([lng, lat]));
-      if (route.length === 2) {
+      if (route.length > 1) {
         context.strokeStyle = "#e9ed92";
         context.lineWidth = 2;
         context.setLineDash([3, 5]);
         context.beginPath();
         context.moveTo(...locate(route[0]));
-        context.lineTo(...locate(route[1]));
+        for (const coordinate of route.slice(1)) context.lineTo(...locate(coordinate));
         context.stroke();
         context.setLineDash([]);
       }
@@ -384,17 +387,55 @@ function createSchematic(container, padding, onDraw) {
     draw();
   }
 
+  function gesture() {
+    const [first, second] = pointers.values();
+    if (first?.type !== "touch" || second?.type !== "touch") return null;
+    return {
+      x: (first.x + second.x) / 2,
+      y: (first.y + second.y) / 2,
+      span: Math.hypot(first.x - second.x, first.y - second.y),
+    };
+  }
+
+  function pinch(before, after) {
+    if (!camera || !before.span || !after.span) return;
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const { padding: inset } = camera;
+    const xOrigin = left + (width + inset.left - inset.right) / 2;
+    const yOrigin = top + (height + inset.top - inset.bottom) / 2;
+    const previousScale = 512 * 2 ** camera.zoom;
+    camera.zoom = clamp(camera.zoom + Math.log2(after.span / before.span), 8.6, 15.5);
+    const nextScale = 512 * 2 ** camera.zoom;
+    camera.center[0] += (before.x - xOrigin) / previousScale - (after.x - xOrigin) / nextScale;
+    camera.center[1] += (before.y - yOrigin) / previousScale - (after.y - yOrigin) / nextScale;
+    draw();
+  }
+
   element.addEventListener("pointerdown", event => {
-    if (event.target.closest("button, a")) return;
-    drag = [event.clientX, event.clientY];
-    element.setPointerCapture(event.pointerId);
+    if (event.button !== 0) return;
+    const canDrag = !event.target.closest("button, a");
+    if (!canDrag && event.pointerType !== "touch") return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType, canDrag });
+    if (gesture()) {
+      for (const pointerId of pointers.keys()) element.setPointerCapture(pointerId);
+    } else if (canDrag) {
+      element.setPointerCapture(event.pointerId);
+    }
   });
   element.addEventListener("pointermove", event => {
-    if (!drag) return;
-    move(event.clientX - drag[0], event.clientY - drag[1]);
-    drag = [event.clientX, event.clientY];
+    const previous = pointers.get(event.pointerId);
+    if (!previous) return;
+    const before = gesture();
+    pointers.set(event.pointerId, { ...previous, x: event.clientX, y: event.clientY });
+    if (before) pinch(before, gesture());
+    else if (previous.canDrag) move(event.clientX - previous.x, event.clientY - previous.y);
   });
-  element.addEventListener("lostpointercapture", () => { drag = null; });
+  const finishPointer = event => pointers.delete(event.pointerId);
+  element.addEventListener("pointerup", finishPointer);
+  element.addEventListener("pointercancel", finishPointer);
+  element.addEventListener("lostpointercapture", event => {
+    if (event.target === element) finishPointer(event);
+  });
   element.addEventListener("wheel", event => {
     event.preventDefault();
     zoom(event.deltaY < 0 ? 0.24 : -0.24);
@@ -428,6 +469,7 @@ function createSchematic(container, padding, onDraw) {
 
 export function createQuestMap({ container, categories = {}, onSelect, onGroup, onAvailability }) {
   addMarkerStyles();
+  container.classList.add("quest-map");
   const view = document.createElement("div");
   view.className = "quest-map-view";
   view.dataset.ready = "false";
@@ -449,6 +491,9 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
 
   const pins = new Map();
   const clusterButtons = new Map();
+  let touchedClusters = new Set();
+  let touchCount = 0;
+  let trackpadScale;
   const overlay = document.createElement("div");
   overlay.className = "quest-pin-layer";
   overlay.setAttribute("role", "region");
@@ -462,7 +507,44 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
   let reported;
   let wasFocused = false;
   const schematic = createSchematic(container, padding, scheduleMarkers);
-  container.append(overlay);
+  schematic.element.append(overlay);
+
+  // Keep a cluster that received a touch attached until that finger is lifted.
+  const mapTouches = event => Array.from(event.touches).filter(touch => container.contains(touch.target));
+  function recordTouches(event) {
+    const touches = mapTouches(event);
+    touchCount = touches.length;
+    touchedClusters = new Set(touches.map(touch => touch.target.closest?.(".quest-cluster")).filter(Boolean));
+    if (event.type !== "touchstart") scheduleMarkers();
+  }
+  for (const type of ["touchstart", "touchend", "touchcancel"]) {
+    container.addEventListener(type, recordTouches, { capture: true, passive: true });
+  }
+  container.addEventListener("touchmove", event => {
+    if (mapTouches(event).length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+
+  // WebKit supplies scale events for trackpads. Phone pinches already arrive as touches.
+  container.addEventListener("gesturestart", event => {
+    event.preventDefault();
+    trackpadScale = 1;
+  }, { passive: false });
+  container.addEventListener("gesturechange", event => {
+    event.preventDefault();
+    if (!trackpadScale || !Number.isFinite(event.scale) || event.scale <= 0) return;
+    const delta = Math.log2(event.scale / trackpadScale);
+    trackpadScale = event.scale;
+    if (touchCount || !delta) return;
+    if (ready) map.zoomTo(map.getZoom() + delta, { duration: 0 });
+    else schematic.zoom(delta);
+  }, { passive: false });
+  container.addEventListener("gestureend", () => { trackpadScale = undefined; });
+  container.addEventListener("wheel", event => {
+    if (trackpadScale && !touchCount && event.ctrlKey) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, { capture: true, passive: false });
 
   function availability(available, detail) {
     if (reported === detail) return;
@@ -471,13 +553,12 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
   }
 
   function updateRoute() {
-    const coordinates = route.length === 2 ? route : [];
-    const source = map?.getSource("quest-pair");
+    const source = map?.getSource("quest-route");
     source?.setData({
       type: "FeatureCollection",
-      features: coordinates.length ? [{
+      features: route.length > 1 ? [{
         type: "Feature",
-        geometry: { type: "LineString", coordinates },
+        geometry: { type: "LineString", coordinates: route },
         properties: {},
       }] : [],
     });
@@ -551,7 +632,7 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
 
     for (const element of overlay.children) element.hidden = !visible.has(element);
     for (const [key, button] of clusterButtons) {
-      if (!activeClusters.has(key)) {
+      if (!activeClusters.has(key) && !touchedClusters.has(button)) {
         button.remove();
         clusterButtons.delete(key);
       }
@@ -578,10 +659,12 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
   }
 
   function focusPoints(points, focused, animate) {
+    const uniquePoints = [...new Map(points.map(point => [point.join(","), point])).values()];
+    if (!uniquePoints.length) return;
     wasFocused = focused;
-    cameraTargets = points;
-    schematic.fit(points, focused);
-    if (ready) fitLive(points, focused, animate);
+    cameraTargets = uniquePoints;
+    schematic.fit(uniquePoints, focused);
+    if (ready) fitLive(uniquePoints, focused, animate);
   }
 
   queueMicrotask(() => {
@@ -600,9 +683,13 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
         maxBounds: [[-0.88, 51.05], [0.75, 51.95]],
         renderWorldCopies: false,
         dragRotate: false,
+        touchPitch: false,
+        touchZoomRotate: true,
+        cooperativeGestures: false,
         pitchWithRotate: false,
         attributionControl: { compact: true },
       });
+      map.touchZoomRotate.disableRotation();
       map.getCanvas().setAttribute("aria-label", "Interactive London street map");
       fitLive(LONDON_BOUNDS, false, false);
 
@@ -611,16 +698,17 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
       const showLive = () => {
         if (ready || !map.isStyleLoaded() || !map.queryRenderedFeatures({ layers: ["road-primary", "water"] }).length) return;
         ready = true;
-        if (!map.getSource("quest-pair")) {
-          map.addSource("quest-pair", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        if (!map.getSource("quest-route")) {
+          map.addSource("quest-route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
           map.addLayer({
-            id: "quest-pair",
-            source: "quest-pair",
+            id: "quest-route",
+            source: "quest-route",
             type: "line",
             paint: { "line-width": 2.5, "line-color": "#e9ed92", "line-dasharray": [1.2, 2.4], "line-opacity": 0.9 },
           });
         }
         updateRoute();
+        map.getCanvasContainer().append(overlay);
         view.dataset.ready = "true";
         schematic.element.hidden = true;
         if (cameraTargets) fitLive(cameraTargets, wasFocused, false);
@@ -635,6 +723,7 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
         ready = false;
         view.dataset.ready = "false";
         schematic.element.hidden = false;
+        schematic.element.append(overlay);
         schematic.fit(cameraTargets || LONDON_BOUNDS, wasFocused);
         schematic.setRoute(route);
         availability(true, "overview");
@@ -661,29 +750,31 @@ export function createQuestMap({ container, categories = {}, onSelect, onGroup, 
   new ResizeObserver(resize).observe(container);
 
   return {
-    setVenues(venues, { selectedId, followUpId } = {}) {
+    setVenues(venues, { selectedIds, selectedId, followUpId } = {}) {
       const valid = venues.filter(venue => Number.isFinite(venue.lng) && Number.isFinite(venue.lat));
+      const byId = new Map(valid.map(venue => [venue.id, venue]));
+      const stops = [...new Set(selectedIds ?? [selectedId, followUpId])].map(id => byId.get(id)).filter(Boolean);
+      const stopNumbers = new Map(stops.map((venue, index) => [venue.id, index + 1]));
       activePins = valid.map(venue => {
         if (!pins.has(venue.id)) {
           const category = categories[venue.category] || {};
           pins.set(venue.id, { venue, button: makePin(venue, category, onSelect) });
         }
         const entry = pins.get(venue.id);
-        showSelection(entry.button, venue.id, selectedId, followUpId);
+        showSelection(entry.button, stopNumbers.get(venue.id), stops.length);
         return entry;
       });
-      const first = valid.find(venue => venue.id === selectedId);
-      const second = valid.find(venue => venue.id === followUpId);
-      route = first && second ? [position(first), position(second)] : [];
+      route = stops.map(position);
       schematic.setRoute(route);
       if (ready) updateRoute();
       scheduleMarkers();
     },
     focus(venue) {
-      focusPoints([position(venue)], true, true);
+      if (Number.isFinite(venue?.lng) && Number.isFinite(venue?.lat)) focusPoints([position(venue)], true, true);
     },
     fit(venues) {
-      if (venues.length) focusPoints(venues.map(position), true, true);
+      const points = (venues ?? []).filter(venue => Number.isFinite(venue?.lng) && Number.isFinite(venue?.lat)).map(position);
+      focusPoints(points, true, true);
     },
     reset() {
       focusPoints(LONDON_BOUNDS, false, true);

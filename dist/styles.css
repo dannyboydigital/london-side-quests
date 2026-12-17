@@ -469,7 +469,22 @@ select:hover, input[type="search"]:hover { border-color: var(--muted); }
 .result-timing, .result-walk, .result-total { color: var(--muted); font-size: .85rem; }
 .result-timing:empty { display: none; }
 .result-meta > span + span::before { margin-right: 8px; content: "·"; }
-.result-followup .result-total { margin-top: 14px; }
+.result-route {
+  margin: 2px 0 15px;
+  padding: 9px 0 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.result-total { margin: 0 0 7px; }
+.stop-number {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  margin-right: 5px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: middle;
+}
 .result-live [role=status] { margin-top: 7px; }
 
 .place-list { display: grid; gap: 6px; margin: 5px 0 0; padding: 0; list-style: none; }
@@ -596,7 +611,8 @@ select:hover, input[type="search"]:hover { border-color: var(--muted); }
 
   .map-shell {
     position: relative;
-    height: clamp(235px, 41dvh, 430px);
+    height: 75vh;
+    height: 75svh;
     margin: 0 -11px;
     border-bottom: 1px solid var(--border);
   }

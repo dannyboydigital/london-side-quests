@@ -1,6 +1,6 @@
 # London Side Quests
 
-A London day-out generator with one or two stops. Filter the map by category, venue name or neighbourhood. Tap a numbered marker to open the places grouped there. The generator uses these filters for the first stop and looks for a complementary second stop nearby. It uses the upper end of the estimated spend per person and includes estimated walking time between stops.
+A London day-out generator with up to five stops. Filter the map by category, venue name or neighbourhood. Tap a group of pins to see the places in it. The generator uses your filters for the first stop and looks for more places within walking distance. It uses the upper end of the estimated spend per person and includes estimated walking time between stops.
 
 ## Run locally
 

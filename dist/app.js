@@ -1,7 +1,7 @@
 import { venues } from "./venues.js";
 import { categories } from "./categories.js";
 import { createQuestMap } from "./map.js";
-import { findFollowUp, rollQuest } from "./quest.js";
+import { extendQuest, MAX_STOPS, rollQuest, startQuest } from "./quest.js";
 import { liveEnabled, showLivePlace } from "./live.js";
 
 const byId = id => document.getElementById(id);
@@ -58,8 +58,9 @@ function getCriteria() {
 
 function visibleVenues() {
   const criteria = getCriteria();
+  const nextStops = new Set(current?.stops?.slice(1).map(({ venue }) => venue.id));
   return venues.filter(venue => (criteria.categories.has(venue.category) && criteria.matchesPlace(venue)) ||
-    venue.id === current?.second?.id);
+    nextStops.has(venue.id));
 }
 
 function encode(value) {
@@ -72,13 +73,15 @@ function liveMapsUrl(venue) {
   return "https://www.google.com/maps/search/?" + query;
 }
 
-function walkingRoute(first, second) {
+function walkingRoute(stops) {
   const query = new URLSearchParams({
     api: "1",
-    origin: first.mapQuery,
-    destination: second.mapQuery,
+    origin: stops[0].venue.mapQuery,
+    destination: stops.at(-1).venue.mapQuery,
     travelmode: "walking"
   });
+  const waypoints = stops.slice(1, -1).map(({ venue }) => venue.mapQuery);
+  if (waypoints.length) query.set("waypoints", waypoints.join("|"));
   return "https://www.google.com/maps/dir/?" + query;
 }
 
@@ -112,7 +115,7 @@ function renderFallback(visible) {
 
 function renderPins() {
   const visible = visibleVenues();
-  map.setVenues(visible, { selectedId: current?.first?.id, followUpId: current?.second?.id });
+  map.setVenues(visible, { selectedIds: current?.stops?.map(({ venue }) => venue.id) ?? [] });
   byId("pin-count").textContent = `${visible.length} ${visible.length === 1 ? "place" : "places"}`;
   renderFallback(visible);
 }
@@ -125,11 +128,13 @@ function placeLinks(venue) {
   ${liveEnabled ? `<div class="result-live"><button type="button" class="button button--quiet" data-live="${encode(venue.id)}">Refresh live details</button><div role="status" data-live-output></div></div>` : ""}`;
 }
 
-function placeContent(venue, isFollowUp = false) {
+function placeContent(venue, index, count) {
   const category = categories[venue.category];
-  const title = isFollowUp ? "h3" : "h2";
-  return `<p class="eyebrow" style="color:${category.color}">${category.icon} ${encode(category.label)} <span>·</span> ${encode(venue.area)}</p>
-    <${title} class="result-title"${isFollowUp ? "" : ' id="result-title" tabindex="-1"'}>${encode(venue.name)}</${title}>
+  const title = index ? "h3" : "h2";
+  const headingId = index ? `stop-${venue.id}` : "result-title";
+  const marker = count > 1 ? `<span class="stop-number" aria-label="Stop ${index + 1}">${index + 1}</span>` : "";
+  return `<p class="eyebrow" style="color:${category.color}">${marker}${category.icon} ${encode(category.label)} <span>·</span> ${encode(venue.area)}</p>
+    <${title} id="${encode(headingId)}" tabindex="-1" class="result-title">${encode(venue.name)}</${title}>
     <p class="result-meta"><span>${money(venue.priceMin, venue.priceMax)}</span><span>${minutes(venue.duration)}</span></p>
     <p class="result-description">${encode(venue.description)}</p>
     ${venue.timing ? `<p class="result-timing">${encode(venue.timing)}</p>` : ""}
@@ -154,50 +159,65 @@ function renderResult({ focus = false } = {}) {
     return;
   }
 
-  const { first, second, walk } = current;
-  result.style.setProperty("--category", categories[first.category].color);
-  const followUp = second ? `<section class="result-followup">
-    <p class="result-walk">About ${walk} min walk</p>
-    ${placeContent(second, true)}
-    <p class="result-total">${money(first.priceMin + second.priceMin, first.priceMax + second.priceMax)}
-      <span>·</span> ${minutes(first.duration + second.duration + walk)} total</p>
-    <a class="button button--quiet" href="${encode(walkingRoute(first, second))}" target="_blank" rel="noopener">Walking directions</a>
-  </section>` : `<div class="result-followup">
+  const { stops, priceMin, priceMax, duration, requestedStops } = current;
+  const count = stops.length;
+  result.style.setProperty("--category", categories[stops[0].venue.category].color);
+  const summary = count > 1 ? `<div class="result-route">
+    <p class="result-total">${count} stops · ${money(priceMin, priceMax)} · ${minutes(duration)} total</p>
+    <a class="button button--quiet" href="${encode(walkingRoute(stops))}" target="_blank" rel="noopener">Walking directions</a>
+  </div>` : "";
+  const timeline = stops.map(({ venue, walk }, index) => `<section class="${index ? "result-followup" : "result-stop"}">
+    ${index ? `<p class="result-walk">About ${walk} min walk from stop ${index}</p>` : ""}
+    ${placeContent(venue, index, count)}
+  </section>`).join("");
+  const addStop = count < MAX_STOPS ? `<div class="result-followup">
     <button type="button" class="button button--quiet" data-add-stop>Add a nearby stop</button>
     <p class="result-timing" role="status" data-followup-status></p>
-  </div>`;
+  </div>` : "";
+  const shortNotice = count < requestedStops
+    ? `<p class="result-timing">Found ${count} of ${requestedStops} stops within your budget and time.</p>` : "";
 
   result.innerHTML = `<div class="result-head">
     <p class="eyebrow">${current.rolled ? "YOUR QUEST" : "PLACE DETAILS"}</p>
     <button class="result-close" type="button" data-close aria-label="Close place details">×</button>
   </div>
-  ${placeContent(first)}
-  ${followUp}`;
+  ${shortNotice}
+  ${summary}
+  ${timeline}
+  ${addStop}`;
   if (focus) focusResult();
 }
 
-function focusResult() {
-  byId("result-title").focus({ preventScroll: true });
-  if (mobile.matches) result.scrollIntoView({ behavior: lessMotion.matches ? "instant" : "smooth", block: "start" });
+function focusResult(id = "result-title") {
+  const heading = byId(id);
+  heading?.focus({ preventScroll: true });
+  const behavior = lessMotion.matches ? "instant" : "smooth";
+  if (id !== "result-title") heading?.scrollIntoView({ behavior, block: "nearest" });
+  else {
+    result.scrollTop = 0;
+    if (mobile.matches) result.scrollIntoView({ behavior, block: "start" });
+  }
+}
+
+function fitQuest() {
+  const places = current.stops.map(({ venue }) => venue);
+  if (places.length > 1) map.fit(places);
+  else map.focus(places[0]);
 }
 
 function selectPin(id) {
-  const first = venueById.get(id);
-  if (!first) return;
-  if (id === current?.second?.id) {
-    const heading = result.querySelector(".result-followup h3");
-    if (heading) {
-      heading.tabIndex = -1;
-      heading.focus({ preventScroll: true });
-      heading.scrollIntoView({ behavior: lessMotion.matches ? "instant" : "smooth", block: "nearest" });
-    }
+  const venue = venueById.get(id);
+  if (!venue) return;
+  const index = current?.stops?.findIndex(stop => stop.venue.id === id) ?? -1;
+  if (index >= 0 && !current.preview) {
+    focusResult(index ? `stop-${id}` : "result-title");
     return;
   }
-  current = { first };
+  current = startQuest(venue);
   status.textContent = "";
   renderResult({ focus: true });
   renderPins();
-  map.focus(first);
+  fitQuest();
 }
 
 form.addEventListener("submit", event => {
@@ -211,19 +231,18 @@ form.addEventListener("submit", event => {
     return;
   }
 
-  lastRollId = quest.first.id;
-  current = { ...quest, rolled: true };
-  status.textContent = quest.wantedPair ? "One stop fits these settings. Try more time for two." : "";
+  lastRollId = quest.stops[0].venue.id;
+  current = { ...quest, rolled: true, requestedStops: criteria.stops };
+  status.textContent = "";
   renderResult({ focus: true });
   renderPins();
-  if (quest.second) map.fit([quest.first, quest.second]);
-  else map.focus(quest.first);
+  fitQuest();
 });
 
 function filtersChanged() {
   const criteria = getCriteria();
-  if (current?.grouped || (current?.first &&
-    (!criteria.categories.has(current.first.category) || !criteria.matchesPlace(current.first)))) {
+  const first = current?.stops?.[0]?.venue;
+  if (current?.grouped || (first && (!criteria.categories.has(first.category) || !criteria.matchesPlace(first)))) {
     current = null;
     renderResult();
   }
@@ -260,18 +279,16 @@ result.addEventListener("click", async event => {
     renderPins();
     form.querySelector('[type="submit"]').focus({ preventScroll: true });
   } else if (button.matches("[data-add-stop]")) {
-    const followUp = findFollowUp(current.first, venues, getCriteria());
-    if (!followUp) {
+    const extended = extendQuest(current, venues, getCriteria());
+    if (!extended) {
       result.querySelector("[data-followup-status]").textContent = "No nearby stop fits this budget and time.";
       return;
     }
-    current = { ...current, ...followUp, preview: false };
+    current = { ...current, ...extended, preview: false };
     renderResult();
     renderPins();
-    map.fit([current.first, current.second]);
-    const heading = result.querySelector(".result-followup h3");
-    heading.tabIndex = -1;
-    heading.focus();
+    fitQuest();
+    focusResult(`stop-${extended.stops.at(-1).venue.id}`);
   } else if (button.dataset.live) {
     const output = button.nextElementSibling;
     const venue = venueById.get(button.dataset.live);
@@ -297,7 +314,7 @@ byId("zoom-out").addEventListener("click", () => map.zoomOut());
 
 const featured = venues.find(venue => /soane/i.test(venue.name)) ?? venues[0];
 if (featured) {
-  current = { first: featured, preview: true };
+  current = { ...startQuest(featured), preview: true };
   renderResult();
 }
 renderPins();

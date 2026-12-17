@@ -3,6 +3,8 @@
 import { artRogueVenues } from "./venues-art-rogue.js";
 import { foodNightVenues } from "./venues-food-night.js";
 import { northVenues } from "./venues-north.js";
+import { hampsteadVenues } from "./venues-hampstead.js";
+import { islingtonVenues } from "./venues-islington.js";
 
 export const venues = [
   {
@@ -308,4 +310,6 @@ export const venues = [
   ...artRogueVenues,
   ...foodNightVenues,
   ...northVenues,
+  ...hampsteadVenues,
+  ...islingtonVenues,
 ];
