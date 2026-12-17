@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101417">
+  <meta name="theme-color" content="#0b0e16">
   <meta name="description" content="Find a spontaneous London day out by mood, time and budget.">
   <title>London Side Quests</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -20,7 +20,6 @@
 <body>
   <header class="masthead">
     <div class="wordmark">
-      <div class="brand-mark" aria-hidden="true"><span></span></div>
       <h1><span>London</span> Side Quests</h1>
     </div>
     <span class="map-tally" id="pin-count"></span>
@@ -43,6 +42,10 @@
         </div>
         <form id="quest-form">
           <div class="form-grid">
+            <label class="field field--wide" for="area-search">
+              <span>Place or neighbourhood</span>
+              <input id="area-search" type="search" placeholder="Anywhere in London" autocomplete="off">
+            </label>
             <label class="field field--wide" for="mood">
               <span>Mood</span>
               <span class="select-shell">
@@ -52,6 +55,7 @@
                   <option value="cosy">Cosy</option>
                   <option value="culture">Culture</option>
                   <option value="curious">Something unusual</option>
+                  <option value="rogue">Go rogue</option>
                   <option value="night-out">Night out</option>
                   <option value="outdoors">Outdoors</option>
                   <option value="date">Date</option>
@@ -67,6 +71,8 @@
                   <option value="30">Up to £30</option>
                   <option value="50">Up to £50</option>
                   <option value="80">Up to £80</option>
+                  <option value="100">Up to £100</option>
+                  <option value="150">Up to £150</option>
                 </select>
               </span>
             </label>
@@ -107,6 +113,7 @@
           <label data-category="vintage"><input type="checkbox" name="category" value="vintage" checked><span>Shops</span></label>
           <label data-category="art"><input type="checkbox" name="category" value="art" checked><span>Art</span></label>
           <label data-category="odd"><input type="checkbox" name="category" value="odd" checked><span>Curiosities</span></label>
+          <label data-category="rogue"><input type="checkbox" name="category" value="rogue" checked><span>Rogue</span></label>
           <label data-category="cinema"><input type="checkbox" name="category" value="cinema" checked><span>Cinema</span></label>
           <label data-category="music"><input type="checkbox" name="category" value="music" checked><span>Live &amp; listening</span></label>
           <label data-category="nightlife"><input type="checkbox" name="category" value="nightlife" checked><span>Nightlife</span></label>

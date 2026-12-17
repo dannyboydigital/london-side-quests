@@ -5,11 +5,12 @@ const londonWeekday = new Intl.DateTimeFormat("en-GB", {
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const nextCategories = {
-  food: ["odd", "art", "pub", "vintage"],
-  art: ["pub", "food", "cafe", "odd"],
+  food: ["odd", "rogue", "art", "pub", "vintage"],
+  art: ["pub", "food", "cafe", "odd", "rogue"],
   odd: ["cafe", "pub", "food", "art"],
-  cafe: ["odd", "vintage", "art", "cinema"],
-  vintage: ["cafe", "food", "odd", "pub"],
+  rogue: ["pub", "cafe", "food", "art"],
+  cafe: ["odd", "vintage", "art", "rogue", "cinema"],
+  vintage: ["cafe", "food", "odd", "pub", "rogue"],
   cinema: ["pub", "food", "cafe"],
   music: ["food", "pub", "nightlife"],
   pub: ["music", "food", "cinema", "odd"],
@@ -32,11 +33,16 @@ function distanceKm(first, second) {
   return 12742 * Math.asin(Math.sqrt(distance));
 }
 
-function shortlist(items, random) {
-  const ranked = items.sort((first, second) => second.score - first.score);
-  const ceiling = ranked[0]?.score;
-  const options = ranked.filter(item => item.score >= ceiling - 2).slice(0, 6);
-  return options[Math.floor(random() * options.length)];
+function pickWeighted(items, random) {
+  if (items.length === 0) return null;
+  const ceiling = Math.max(...items.map(item => item.score));
+  const weights = items.map(item => Math.exp((item.score - ceiling) / 2.4));
+  let draw = random() * weights.reduce((sum, weight) => sum + weight, 0);
+  for (const [index, weight] of weights.entries()) {
+    draw -= weight;
+    if (draw < 0) return items[index];
+  }
+  return items.at(-1);
 }
 
 function pairingOptions(first, venues, criteria, date) {
@@ -61,22 +67,27 @@ function pairingOptions(first, venues, criteria, date) {
 
 export function findFollowUp(first, venues, criteria, date = new Date(), random = Math.random) {
   if (!fitsDay(first, date)) return null;
-  return shortlist(pairingOptions(first, venues, criteria, date), random) ?? null;
+  return pickWeighted(pairingOptions(first, venues, criteria, date), random);
 }
 
 export function rollQuest(venues, criteria, previousId, date = new Date(), random = Math.random) {
   const matches = venues.filter(venue =>
     criteria.categories.has(venue.category) &&
     fitsDay(venue, date) &&
-    (criteria.mood === "any" || venue.moods.includes(criteria.mood)) &&
+    (criteria.mood === "any" || (criteria.mood === "rogue" ? venue.category === "rogue" : venue.moods.includes(criteria.mood))) &&
+    (!criteria.matchesPlace || criteria.matchesPlace(venue)) &&
     venue.priceMax <= criteria.budget &&
     venue.duration <= criteria.time
   );
   if (matches.length === 0) return null;
 
   const alternatives = matches.filter(venue => venue.id !== previousId);
-  const venueScore = venue => Math.min(3, (criteria.budget - venue.priceMax) / 5) +
-    (criteria.mood === "foodie" && venue.category === "food" ? 2 : 0);
+  function venueScore(venue) {
+    const restaurant = venue.category === "food";
+    const splurge = criteria.budget >= 80 && restaurant ? 3 * (venue.priceMax / criteria.budget) : 0;
+    const value = criteria.budget < 80 ? (criteria.budget - venue.priceMax) / criteria.budget : 0;
+    return value + splurge + (criteria.mood === "foodie" && restaurant ? 3 : 0);
+  }
   const wantedPair = criteria.stops === 2;
 
   if (wantedPair) {
@@ -88,7 +99,7 @@ export function rollQuest(venues, criteria, previousId, date = new Date(), rando
       }))
     );
     const fresh = pairings.filter(pair => pair.first.id !== previousId);
-    const pairing = shortlist(fresh.length ? fresh : pairings, random);
+    const pairing = pickWeighted(fresh.length ? fresh : pairings, random);
     if (pairing) return pairing;
   }
 
@@ -98,5 +109,5 @@ export function rollQuest(venues, criteria, previousId, date = new Date(), rando
     score: venueScore(first),
     wantedPair
   }));
-  return shortlist(options, random);
+  return pickWeighted(options, random);
 }

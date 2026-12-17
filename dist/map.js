@@ -1,5 +1,7 @@
 const LONDON_CENTER = [-0.105, 51.515];
-const LONDON_BOUNDS = [[-0.229, 51.436], [0.025, 51.586]];
+const LONDON_BOUNDS = [[-0.260, 51.436], [0.032, 51.586]];
+const MAP_PITCH = 27;
+const PIN_SPACING = 42;
 const SOURCE = "openmaptiles";
 const controlsMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 620;
 const position = venue => [venue.lng, venue.lat];
@@ -25,6 +27,7 @@ const labels = {
 function londonStyle() {
   return {
     version: 8,
+    light: { anchor: "viewport", color: "#dee0ff", intensity: 0.43, position: [1.4, 205, 37] },
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     sources: {
       [SOURCE]: {
@@ -34,7 +37,7 @@ function londonStyle() {
       },
     },
     layers: [
-      { id: "night", type: "background", paint: { "background-color": "#11171b" } },
+      { id: "night", type: "background", paint: { "background-color": "#101220" } },
       vectorLayer("green-spaces", "fill", "landuse", {
         "fill-color": "#19282a",
         "fill-outline-color": "#223434",
@@ -54,33 +57,35 @@ function londonStyle() {
         "line-width": 1,
       }, { filter: [">=", ["get", "admin_level"], 6] }),
       vectorLayer("building-blocks", "fill", "building", {
-        "fill-color": "#262126",
-        "fill-outline-color": "#33282c",
+        "fill-color": "#252238",
+        "fill-outline-color": "#3c3045",
         "fill-opacity": 0.82,
       }, { minzoom: 13 }),
       vectorLayer("road-minor", "line", "transportation", {
-        "line-color": "#372c33",
+        "line-color": "#3e3454",
         "line-width": stops(0.28, 0.8, 3.7),
       }, { minzoom: 10, filter: classes(["minor", "service", "track"]), layout: streetLayout }),
       vectorLayer("road-secondary", "line", "transportation", {
-        "line-color": "#65404a",
+        "line-color": "#76476a",
         "line-width": stops(0.45, 1.25, 5),
       }, { minzoom: 10, filter: classes(["secondary", "tertiary"]), layout: streetLayout }),
       vectorLayer("road-primary-casing", "line", "transportation", {
-        "line-color": "#372831",
+        "line-color": "#d866a5",
+        "line-blur": 2,
+        "line-opacity": 0.32,
         "line-width": stops(1.8, 3.6, 9),
       }, { filter: classes(["primary", "trunk", "motorway"]), layout: streetLayout }),
       vectorLayer("road-primary", "line", "transportation", {
-        "line-color": "#8a4c58",
+        "line-color": "#a85a7a",
         "line-width": stops(0.75, 1.65, 5),
       }, { filter: classes(["primary", "trunk", "motorway"]), layout: streetLayout }),
       vectorLayer("waterway", "line", "waterway", {
-        "line-color": "#37606a",
+        "line-color": "#327e93",
         "line-width": stops(0.75, 2, 7),
       }, { filter: classes(["river", "canal"]), layout: streetLayout }),
       vectorLayer("water", "fill", "water", {
-        "fill-color": "#132d37",
-        "fill-outline-color": "#365963",
+        "fill-color": "#143040",
+        "fill-outline-color": "#3f8199",
       }),
       vectorLayer("rail", "line", "transportation", {
         "line-color": "#6a6570",
@@ -96,6 +101,12 @@ function londonStyle() {
         filter: ["all", ["==", ["get", "brunnel"], "bridge"], classes(["motorway", "trunk", "primary", "secondary", "tertiary", "minor"])],
         layout: streetLayout,
       }),
+      vectorLayer("street-depth", "fill-extrusion", "building", {
+        "fill-extrusion-color": "#513a62",
+        "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13.75, 0, 15.3, ["min", 140, ["to-number", ["get", "render_height"], 0]]],
+        "fill-extrusion-base": 0,
+        "fill-extrusion-opacity": 0.78,
+      }, { minzoom: 13.75, filter: [">", ["to-number", ["get", "render_height"], 0], 0] }),
       vectorLayer("road-labels", "symbol", "transportation_name", {
         "text-color": "#9d8c92",
         "text-halo-color": "#15191d",
@@ -139,30 +150,33 @@ function londonStyle() {
 
 const markerStyles = `
   .quest-map-view, .quest-map-fallback { position: absolute; inset: 0; }
-  .quest-map-view { background: #11171b; }
+  .quest-map-view { background: #101220; }
   .quest-map-view[data-ready="false"] { visibility: hidden; }
-  .quest-map-fallback { overflow: hidden; touch-action: none; cursor: grab; background: #11171b; }
+  .quest-map-fallback { overflow: hidden; touch-action: none; cursor: grab; background: linear-gradient(155deg, #141421, #101a28 63%, #111120); }
   .quest-map-fallback:active { cursor: grabbing; }
   .quest-map-fallback canvas { display: block; width: 100%; height: 100%; }
-  .quest-map-fallback button.quest-pin { position: absolute; }
+  .quest-pin-layer { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+  .quest-pin-layer button { position: absolute; top: 0; left: 0; pointer-events: auto; }
   .quest-map-fallback .quest-map-credit { position: absolute; right: .45rem; bottom: .25rem; color: #a3b5b8; font-size: .68rem; }
   .quest-map-fallback .quest-map-credit a { color: inherit; }
   .quest-map-view .maplibregl-ctrl-attrib { background-color: #13181ce8; color: #c2cbcb; }
   .quest-map-view .maplibregl-ctrl-attrib a { color: inherit; }
   .quest-map-view .maplibregl-ctrl-attrib-button { filter: invert(.84); }
   .quest-map-view .maplibregl-canvas:focus-visible { outline: 2px solid #dced75; outline-offset: -3px; }
-  .quest-pin { --marker: #b7ecec; display: grid; width: 38px; height: 38px; box-sizing: border-box; place-items: center; padding: 0; color: var(--marker); background: transparent; border: 0; cursor: pointer; z-index: 1; }
-  .quest-pin-mark { display: grid; width: 28px; height: 28px; box-sizing: border-box; place-items: center; position: relative; background: var(--marker); clip-path: polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0 50%); }
-  .quest-pin-mark::before { content: ""; position: absolute; inset: 1px; background: #15191d; clip-path: inherit; }
+  .quest-pin { --marker: #b7ecec; display: grid; width: 42px; height: 42px; box-sizing: border-box; place-items: center; padding: 0; color: var(--marker); background: transparent; border: 0; cursor: pointer; z-index: 1; filter: drop-shadow(0 2px 2px #000) drop-shadow(0 0 4px color-mix(in srgb, var(--marker) 57%, transparent)); }
+  .quest-pin-mark { display: grid; width: 29px; height: 29px; box-sizing: border-box; place-items: center; position: relative; background: linear-gradient(160deg, #fff, var(--marker) 47%, #6b7280); clip-path: polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0 50%); }
+  .quest-pin-mark::before { content: ""; position: absolute; inset: 1px; background: linear-gradient(155deg, color-mix(in srgb, var(--marker) 24%, #171d2d), #101824); clip-path: inherit; }
   .quest-pin-mark > span { display: grid; place-items: center; position: relative; width: 19px; height: 19px; font-size: 13px; line-height: 1; }
   .quest-pin svg { width: 14px; height: 14px; }
   .quest-pin[aria-pressed="true"], .quest-pin:focus-visible, .quest-pin:hover { z-index: 9; }
-  .quest-pin[aria-pressed="true"] .quest-pin-mark, .quest-pin:hover .quest-pin-mark { width: 33px; height: 33px; }
-  .quest-pin[aria-pressed="true"] .quest-pin-mark::before, .quest-pin:hover .quest-pin-mark::before { background: var(--marker); }
+  .quest-pin[aria-pressed="true"] .quest-pin-mark, .quest-pin:hover .quest-pin-mark { width: 35px; height: 35px; }
+  .quest-pin[aria-pressed="true"] .quest-pin-mark::before, .quest-pin:hover .quest-pin-mark::before { background: linear-gradient(145deg, #fff8, transparent 65%), var(--marker); }
   .quest-pin[aria-pressed="true"] .quest-pin-mark > span, .quest-pin:hover .quest-pin-mark > span { color: #13171b; }
   .quest-pin:focus-visible { outline: 2px solid var(--marker); outline-offset: 0; border-radius: 50%; }
   .quest-pin-index { display: none; position: absolute; top: -3px; right: -3px; width: 17px; height: 17px; place-items: center; border: 1px solid var(--marker); border-radius: 50%; background: #13171b; color: white; font: 700 10px/1 ui-monospace, monospace; }
   .quest-pin[data-number] .quest-pin-index { display: grid; }
+  .quest-cluster { --cluster: #aeb8f2; display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; z-index: 2; border: 1px solid color-mix(in srgb, var(--cluster) 85%, white); border-radius: 9px; color: #f4f4ff; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--cluster) 40%, #24273e), #20253a 55%, #13192a); box-shadow: inset 0 1px #fff5, 0 3px 0 #0a0c18, 0 0 12px color-mix(in srgb, var(--cluster) 58%, transparent); font: 600 .8rem/1 ui-monospace, monospace; cursor: pointer; }
+  .quest-cluster:hover, .quest-cluster:focus-visible { border-color: #e1ff90; color: #e1ff90; z-index: 8; }
 `;
 
 function addMarkerStyles() {
@@ -257,7 +271,7 @@ function fitCamera(points, width, height, padding, maxZoom) {
   return { center, zoom: clamp(Math.log2(Math.min(widthZoom, heightZoom)), 8.6, maxZoom), padding };
 }
 
-function createSchematic(container, padding) {
+function createSchematic(container, padding, onDraw) {
   const element = document.createElement("div");
   element.className = "quest-map-fallback";
   element.setAttribute("role", "region");
@@ -277,7 +291,7 @@ function createSchematic(container, padding) {
   container.append(element);
 
   let camera;
-  let pins = [];
+  let project;
   let route = [];
   let drag;
   const context = canvas.getContext("2d");
@@ -295,7 +309,7 @@ function createSchematic(container, padding) {
     const scale = 512 * 2 ** camera.zoom;
     const xCenter = (width + camera.padding.left - camera.padding.right) / 2;
     const yCenter = (height + camera.padding.top - camera.padding.bottom) / 2;
-    const locate = coordinate => {
+    const locate = project = coordinate => {
       const [x, y] = projected(coordinate);
       return [xCenter + (x - camera.center[0]) * scale, yCenter + (y - camera.center[1]) * scale];
     };
@@ -303,7 +317,7 @@ function createSchematic(container, padding) {
     if (context) {
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.clearRect(0, 0, width, height);
-      context.strokeStyle = "#25292e";
+      context.strokeStyle = "#333353";
       context.lineWidth = 1;
       context.beginPath();
       for (let x = xCenter % 48; x < width; x += 48) {
@@ -325,10 +339,10 @@ function createSchematic(container, padding) {
       }
       context.lineTo(...river.at(-1));
       context.lineWidth = clamp(scale * 0.000036, 3, 55) + 2;
-      context.strokeStyle = "#365963";
+      context.strokeStyle = "#4a829b";
       context.stroke();
       context.lineWidth -= 2;
-      context.strokeStyle = "#132d37";
+      context.strokeStyle = "#173346";
       context.stroke();
       context.textAlign = "center";
       context.font = "11px ui-monospace, monospace";
@@ -346,12 +360,7 @@ function createSchematic(container, padding) {
       }
     }
 
-    for (const { button, venue } of pins) {
-      const [x, y] = locate(position(venue));
-      button.style.left = `${x - 19}px`;
-      button.style.top = `${y - 19}px`;
-      if (button.parentElement !== element) element.append(button);
-    }
+    onDraw();
   }
 
   function fit(points, focused = true) {
@@ -409,17 +418,15 @@ function createSchematic(container, padding) {
     draw,
     fit,
     zoom,
-    setPins(nextPins, coordinates) {
-      const keep = new Set(nextPins.map(pin => pin.button));
-      for (const { button } of pins) if (!keep.has(button)) button.remove();
-      pins = nextPins;
+    project(coordinate) { return project?.(coordinate); },
+    setRoute(coordinates) {
       route = coordinates;
       draw();
     },
   };
 }
 
-export function createQuestMap({ container, categories = {}, onSelect, onAvailability }) {
+export function createQuestMap({ container, categories = {}, onSelect, onGroup, onAvailability }) {
   addMarkerStyles();
   const view = document.createElement("div");
   view.className = "quest-map-view";
@@ -440,8 +447,13 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
     };
   }
 
-  const schematic = createSchematic(container, padding);
   const pins = new Map();
+  const clusterButtons = new Map();
+  const overlay = document.createElement("div");
+  overlay.className = "quest-pin-layer";
+  overlay.setAttribute("role", "region");
+  overlay.setAttribute("aria-label", "Places on the map");
+  let markerFrame = 0;
   let map;
   let ready = false;
   let activePins = [];
@@ -449,6 +461,8 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
   let cameraTargets;
   let reported;
   let wasFocused = false;
+  const schematic = createSchematic(container, padding, scheduleMarkers);
+  container.append(overlay);
 
   function availability(available, detail) {
     if (reported === detail) return;
@@ -469,20 +483,79 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
     });
   }
 
-  function updateLiveMarkers() {
-    if (!map) return;
-    const active = new Set(activePins);
-    for (const entry of pins.values()) {
-      if (active.has(entry)) {
-        entry.marker ??= new window.maplibregl.Marker({ element: entry.button }).setLngLat(position(entry.venue));
-        if (!entry.inMap) entry.marker.addTo(map);
-        entry.inMap = true;
-      } else if (entry.inMap) {
-        entry.marker.remove();
-        entry.inMap = false;
+  function scheduleMarkers() {
+    if (!markerFrame) markerFrame = requestAnimationFrame(renderMarkers);
+  }
+
+  function renderMarkers() {
+    markerFrame = 0;
+    const { width, height } = container.getBoundingClientRect();
+    const cells = new Map();
+    const visible = new Set();
+    const activeClusters = new Set();
+
+    function show(button, x, y) {
+      visible.add(button);
+      button.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+      if (button.parentElement !== overlay) overlay.append(button);
+    }
+
+    for (const entry of activePins) {
+      const coordinate = position(entry.venue);
+      const point = ready ? map.project(coordinate) : schematic.project(coordinate);
+      if (!point) continue;
+      const [x, y] = ready ? [point.x, point.y] : point;
+      if (x < -15 || x > width + 15 || y < -15 || y > height + 15) continue;
+      if (!onGroup || entry.button.getAttribute("aria-pressed") === "true") {
+        show(entry.button, x, y);
+        continue;
+      }
+
+      const cell = `${Math.round(x / PIN_SPACING)},${Math.round(y / PIN_SPACING)}`;
+      if (!cells.has(cell)) cells.set(cell, []);
+      cells.get(cell).push({ entry, x, y });
+    }
+
+    for (const [cell, group] of cells) {
+      if (group.length === 1) {
+        const [{ entry, x, y }] = group;
+        show(entry.button, x, y);
+        continue;
+      }
+      const venues = group.map(({ entry }) => entry.venue);
+      const key = venues.map(({ id }) => id).join("|");
+      if (!clusterButtons.has(key)) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "quest-cluster";
+        button.textContent = String(venues.length);
+        button.setAttribute("aria-label", `${venues.length} nearby places`);
+        const counts = new Map();
+        let dominant = venues[0].category;
+        for (const { category } of venues) {
+          const count = (counts.get(category) ?? 0) + 1;
+          counts.set(category, count);
+          if (count > counts.get(dominant)) dominant = category;
+        }
+        button.style.setProperty("--cluster", categories[dominant]?.color || "#aeb8f2");
+        button.addEventListener("click", () => {
+          onGroup(venues);
+          focusPoints(venues.map(position), true, true);
+        });
+        clusterButtons.set(key, button);
+      }
+      activeClusters.add(key);
+      const [x, y] = cell.split(",").map(component => Number(component) * PIN_SPACING);
+      show(clusterButtons.get(key), x, y);
+    }
+
+    for (const element of overlay.children) element.hidden = !visible.has(element);
+    for (const [key, button] of clusterButtons) {
+      if (!activeClusters.has(key)) {
+        button.remove();
+        clusterButtons.delete(key);
       }
     }
-    updateRoute();
   }
 
   function fitLive(points, focused, animate) {
@@ -492,7 +565,8 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
     if (points.length === 1) {
       map.easeTo({
         center: points[0],
-        zoom: Math.max(12.6, Math.min(map.getZoom(), 14)),
+        zoom: Math.max(14.4, Math.min(map.getZoom(), 16)),
+        pitch: MAP_PITCH,
         offset: [(inset.left - inset.right) / 2, (inset.top - inset.bottom) / 2],
         duration,
       });
@@ -500,7 +574,7 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
     }
     const bounds = new window.maplibregl.LngLatBounds(points[0], points[0]);
     for (const point of points.slice(1)) bounds.extend(point);
-    map.fitBounds(bounds, { padding: inset, maxZoom: focused ? 14 : 11.5, duration });
+    map.fitBounds(bounds, { padding: inset, maxZoom: focused ? 15 : 11.5, pitch: MAP_PITCH, duration });
   }
 
   function focusPoints(points, focused, animate) {
@@ -520,6 +594,7 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
         style: londonStyle(),
         center: LONDON_CENTER,
         zoom: 10.85,
+        pitch: MAP_PITCH,
         minZoom: 8.6,
         maxZoom: 18,
         maxBounds: [[-0.88, 51.05], [0.75, 51.95]],
@@ -545,21 +620,23 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
             paint: { "line-width": 2.5, "line-color": "#e9ed92", "line-dasharray": [1.2, 2.4], "line-opacity": 0.9 },
           });
         }
-        updateLiveMarkers();
+        updateRoute();
         view.dataset.ready = "true";
         schematic.element.hidden = true;
         if (cameraTargets) fitLive(cameraTargets, wasFocused, false);
+        scheduleMarkers();
         availability(true, "streets");
       };
       map.on("idle", showLive);
       map.on("sourcedata", showLive);
+      map.on("move", scheduleMarkers);
 
       map.on("webglcontextlost", () => {
         ready = false;
         view.dataset.ready = "false";
         schematic.element.hidden = false;
         schematic.fit(cameraTargets || LONDON_BOUNDS, wasFocused);
-        schematic.setPins(activePins.map(({ backupButton, venue }) => ({ button: backupButton, venue })), route);
+        schematic.setRoute(route);
         availability(true, "overview");
       });
     }
@@ -578,6 +655,7 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
     }
     lastWidth = container.getBoundingClientRect().width;
     schematic.draw();
+    scheduleMarkers();
   }
   let lastWidth = container.getBoundingClientRect().width;
   new ResizeObserver(resize).observe(container);
@@ -588,18 +666,18 @@ export function createQuestMap({ container, categories = {}, onSelect, onAvailab
       activePins = valid.map(venue => {
         if (!pins.has(venue.id)) {
           const category = categories[venue.category] || {};
-          pins.set(venue.id, { venue, button: makePin(venue, category, onSelect), backupButton: makePin(venue, category, onSelect) });
+          pins.set(venue.id, { venue, button: makePin(venue, category, onSelect) });
         }
         const entry = pins.get(venue.id);
         showSelection(entry.button, venue.id, selectedId, followUpId);
-        showSelection(entry.backupButton, venue.id, selectedId, followUpId);
         return entry;
       });
       const first = valid.find(venue => venue.id === selectedId);
       const second = valid.find(venue => venue.id === followUpId);
       route = first && second ? [position(first), position(second)] : [];
-      schematic.setPins(activePins.map(({ backupButton, venue }) => ({ button: backupButton, venue })), route);
-      if (ready) updateLiveMarkers();
+      schematic.setRoute(route);
+      if (ready) updateRoute();
+      scheduleMarkers();
     },
     focus(venue) {
       focusPoints([position(venue)], true, true);

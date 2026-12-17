@@ -8,6 +8,7 @@ const byId = id => document.getElementById(id);
 const form = byId("quest-form");
 const result = byId("result");
 const status = byId("status");
+const areaSearch = byId("area-search");
 const filterInputs = [...document.querySelectorAll('input[name="category"]')];
 const venueById = new Map(venues.map(venue => [venue.id, venue]));
 const mobile = matchMedia("(max-width: 760px)");
@@ -16,10 +17,24 @@ let current = null;
 let lastRollId = null;
 let showFallback = false;
 
+function normalisePlace(text) {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/['’]/g, "").toLowerCase();
+}
+
+const placeIndex = new Map(venues.map(venue => [
+  venue.id,
+  normalisePlace(`${venue.name} ${venue.area} ${venue.mapQuery}`)
+]));
+
 const map = createQuestMap({
   container: byId("map"),
   categories,
   onSelect: selectPin,
+  onGroup: nearby => {
+    current = { grouped: nearby };
+    renderResult({ focus: true });
+    renderPins();
+  },
   onAvailability(available) {
     showFallback = !available;
     const mapStatus = byId("map-status");
@@ -30,19 +45,21 @@ const map = createQuestMap({
 });
 
 function getCriteria() {
-  const stops = byId("stop-count");
+  const words = normalisePlace(areaSearch.value.trim()).split(/\s+/).filter(Boolean);
   return {
     categories: new Set(filterInputs.filter(input => input.checked).map(input => input.value)),
+    matchesPlace: venue => words.every(word => placeIndex.get(venue.id).includes(word)),
     mood: byId("mood").value,
     budget: Number(byId("budget").value),
     time: Number(byId("time").value),
-    stops: Number(stops?.value ?? form.querySelector('input[name="stops"]:checked')?.value ?? 1)
+    stops: Number(byId("stop-count").value)
   };
 }
 
 function visibleVenues() {
-  const active = getCriteria().categories;
-  return venues.filter(venue => active.has(venue.category) || venue.id === current?.second?.id);
+  const criteria = getCriteria();
+  return venues.filter(venue => (criteria.categories.has(venue.category) && criteria.matchesPlace(venue)) ||
+    venue.id === current?.second?.id);
 }
 
 function encode(value) {
@@ -66,9 +83,12 @@ function walkingRoute(first, second) {
 }
 
 function money(minimum, maximum) {
-  if (maximum === 0) return "Free";
-  if (minimum === maximum) return `£${maximum} pp`;
-  return `£${minimum}–${maximum} pp`;
+  const low = Math.round(minimum * 100) / 100;
+  const high = Math.round(maximum * 100) / 100;
+  const amount = value => Number.isInteger(value) ? String(value) : value.toFixed(2);
+  if (high === 0) return "Free";
+  if (low === high) return `£${amount(high)} pp`;
+  return `£${amount(low)}–${amount(high)} pp`;
 }
 
 function minutes(value) {
@@ -77,20 +97,22 @@ function minutes(value) {
   return [hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(" ");
 }
 
+function placeList(visible) {
+  return `<ul class="place-list">${visible.map(venue => `<li><button type="button" data-pin="${encode(venue.id)}"
+      style="--pin-color:${categories[venue.category].color}">${categories[venue.category].icon}
+      <span>${encode(venue.name)}<small>${encode(venue.area)}</small></span></button></li>`).join("")}</ul>`;
+}
+
 function renderFallback(visible) {
   const fallback = byId("locations");
   fallback.hidden = !showFallback;
   if (!showFallback) return;
-  fallback.innerHTML = visible.length
-    ? `<ul>${visible.map(venue => `<li><button type="button" data-pin="${encode(venue.id)}"
-      style="--pin-color:${categories[venue.category].color}">${categories[venue.category].icon}
-      <span>${encode(venue.name)}<small>${encode(venue.area)}</small></span></button></li>`).join("")}</ul>`
-    : "<p>Turn on a category to show places.</p>";
+  fallback.innerHTML = visible.length ? placeList(visible) : "<p>No places match these filters.</p>";
 }
 
 function renderPins() {
   const visible = visibleVenues();
-  map.setVenues(visible, { selectedId: current?.first.id, followUpId: current?.second?.id });
+  map.setVenues(visible, { selectedId: current?.first?.id, followUpId: current?.second?.id });
   byId("pin-count").textContent = `${visible.length} ${visible.length === 1 ? "place" : "places"}`;
   renderFallback(visible);
 }
@@ -122,6 +144,16 @@ function renderResult({ focus = false } = {}) {
     return;
   }
 
+  if (current.grouped) {
+    result.style.removeProperty("--category");
+    result.innerHTML = `<div class="result-head">
+      <h2 class="result-title" id="result-title" tabindex="-1">Nearby places</h2>
+      <button class="result-close" type="button" data-close aria-label="Close nearby places">×</button>
+    </div>${placeList(current.grouped)}`;
+    if (focus) focusResult();
+    return;
+  }
+
   const { first, second, walk } = current;
   result.style.setProperty("--category", categories[first.category].color);
   const followUp = second ? `<section class="result-followup">
@@ -141,10 +173,12 @@ function renderResult({ focus = false } = {}) {
   </div>
   ${placeContent(first)}
   ${followUp}`;
-  if (focus) {
-    byId("result-title").focus({ preventScroll: true });
-    if (mobile.matches) result.scrollIntoView({ behavior: lessMotion.matches ? "instant" : "smooth", block: "start" });
-  }
+  if (focus) focusResult();
+}
+
+function focusResult() {
+  byId("result-title").focus({ preventScroll: true });
+  if (mobile.matches) result.scrollIntoView({ behavior: lessMotion.matches ? "instant" : "smooth", block: "start" });
 }
 
 function selectPin(id) {
@@ -172,7 +206,7 @@ form.addEventListener("submit", event => {
   const quest = rollQuest(venues, criteria, lastRollId);
   if (!quest) {
     status.textContent = criteria.categories.size
-      ? "No match for these settings. Try a different mood, budget or time."
+      ? "No quest matches these filters. Try widening the search."
       : "Turn on a map category to find a quest.";
     return;
   }
@@ -186,6 +220,22 @@ form.addEventListener("submit", event => {
   else map.focus(quest.first);
 });
 
+function filtersChanged() {
+  const criteria = getCriteria();
+  if (current?.grouped || (current?.first &&
+    (!criteria.categories.has(current.first.category) || !criteria.matchesPlace(current.first)))) {
+    current = null;
+    renderResult();
+  }
+  status.textContent = "";
+  renderPins();
+}
+
+areaSearch.addEventListener("input", filtersChanged);
+areaSearch.addEventListener("change", () => {
+  const matches = visibleVenues();
+  if (areaSearch.value.trim() && matches.length > 0 && matches.length <= 16) map.fit(matches);
+});
 for (const input of filterInputs) {
   const category = categories[input.value];
   if (category) {
@@ -195,21 +245,16 @@ for (const input of filterInputs) {
     symbol.innerHTML = category.icon;
     input.after(symbol);
   }
-  input.addEventListener("change", () => {
-    if (current && !getCriteria().categories.has(current.first.category)) {
-      current = null;
-      renderResult();
-    }
-    status.textContent = "";
-    renderPins();
-  });
+  input.addEventListener("change", filtersChanged);
 }
 
 result.addEventListener("click", async event => {
   const button = event.target.closest("button");
   if (!button || !current) return;
 
-  if (button.matches("[data-close]")) {
+  if (button.dataset.pin) {
+    selectPin(button.dataset.pin);
+  } else if (button.matches("[data-close]")) {
     current = null;
     renderResult();
     renderPins();

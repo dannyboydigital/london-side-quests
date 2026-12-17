@@ -1,5 +1,9 @@
 // Prices are planning estimates in GBP per person. Pub estimates cover a drink,
 // venue pins are approximate, and map queries identify the exact destination.
+import { artRogueVenues } from "./venues-art-rogue.js";
+import { foodNightVenues } from "./venues-food-night.js";
+import { northVenues } from "./venues-north.js";
+
 export const venues = [
   {
     id: 'french-society', name: 'French Society', category: 'food', area: 'West Hampstead',
@@ -301,4 +305,7 @@ export const venues = [
     description: 'An independent Peckham corner pub to wind down in after a gallery or a bite.',
     url: 'https://themontpelier.net/particulars/', mapQuery: 'The Montpelier, 43 Choumert Road, London SE15 4AR',
   },
+  ...artRogueVenues,
+  ...foodNightVenues,
+  ...northVenues,
 ];
